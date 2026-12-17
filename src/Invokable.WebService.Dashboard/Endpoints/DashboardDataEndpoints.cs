@@ -34,10 +34,11 @@ internal static class DashboardDataEndpoints
             var jobService = context.RequestServices.GetRequiredService<IJobService>();
             var jobTaskService = context.RequestServices.GetRequiredService<IJobTaskService>();
 
-            var jobs = jobService
-                .ReadAll()
-                .Select(job => DashboardJobDto.FromJob(job, jobTaskService.ReadTasks(job)))
-                .ToArray();
+            var jobs = new List<DashboardJobDto>();
+            foreach (var job in jobService.ReadAll())
+            {
+                jobs.Add(DashboardJobDto.FromJob(job, await jobTaskService.ReadTasksAsync(job)));
+            }
 
             await context.Response.WriteAsJsonAsync(jobs, WebServiceJsonOptions.SerializerOptions, context.RequestAborted);
         });
@@ -57,12 +58,16 @@ internal static class DashboardDataEndpoints
             }
 
             var limit = ParseLimit(context.Request.Query["limit"]);
-            var jobTasks = jobTaskService
-                .ReadTasks(job)
+            var recordedTasks = (await jobTaskService.ReadTasksAsync(job))
                 .OrderByDescending(task => task.SignalDate)
                 .Take(limit)
-                .Select(task => DashboardJobTaskDto.FromJobTask(task, journalService.ReadEntries(task.JobTaskId)))
                 .ToArray();
+
+            var jobTasks = new List<DashboardJobTaskDto>(recordedTasks.Length);
+            foreach (var task in recordedTasks)
+            {
+                jobTasks.Add(DashboardJobTaskDto.FromJobTask(task, await journalService.ReadEntriesAsync(task.JobTaskId)));
+            }
 
             await context.Response.WriteAsJsonAsync(jobTasks, WebServiceJsonOptions.SerializerOptions, context.RequestAborted);
         });
@@ -108,7 +113,7 @@ internal static class DashboardDataEndpoints
             }
 
             context.Response.StatusCode = StatusCodes.Status202Accepted;
-            await context.Response.WriteAsJsonAsync(DashboardJobTaskDto.FromJobTask(jobTask, journalService.ReadEntries(jobTask.JobTaskId)), WebServiceJsonOptions.SerializerOptions, context.RequestAborted);
+            await context.Response.WriteAsJsonAsync(DashboardJobTaskDto.FromJobTask(jobTask, await journalService.ReadEntriesAsync(jobTask.JobTaskId)), WebServiceJsonOptions.SerializerOptions, context.RequestAborted);
         });
 
         var cancel = endpoints.MapPost("/api/dashboard/tasks/{jobTaskId:guid}/cancel", async context =>
@@ -127,12 +132,12 @@ internal static class DashboardDataEndpoints
             if (!jobTaskService.Cancel(jobTask))
             {
                 context.Response.StatusCode = StatusCodes.Status409Conflict;
-                await context.Response.WriteAsJsonAsync(DashboardJobTaskDto.FromJobTask(jobTask, journalService.ReadEntries(jobTaskId)), WebServiceJsonOptions.SerializerOptions, context.RequestAborted);
+                await context.Response.WriteAsJsonAsync(DashboardJobTaskDto.FromJobTask(jobTask, await journalService.ReadEntriesAsync(jobTaskId)), WebServiceJsonOptions.SerializerOptions, context.RequestAborted);
                 return;
             }
 
             context.Response.StatusCode = StatusCodes.Status202Accepted;
-            await context.Response.WriteAsJsonAsync(DashboardJobTaskDto.FromJobTask(jobTask, journalService.ReadEntries(jobTaskId)), WebServiceJsonOptions.SerializerOptions, context.RequestAborted);
+            await context.Response.WriteAsJsonAsync(DashboardJobTaskDto.FromJobTask(jobTask, await journalService.ReadEntriesAsync(jobTaskId)), WebServiceJsonOptions.SerializerOptions, context.RequestAborted);
         });
 
         var pipeline = endpoints.MapGet("/api/dashboard/pipeline", async context =>

@@ -29,7 +29,7 @@ public sealed class TasksController : ControllerBase
     /// <param name="jobTaskId">The unique identifier of the job task.</param>
     /// <returns>The recorded job task.</returns>
     [HttpGet("{jobTaskId:guid}")]
-    public ActionResult<JobTaskDto> Read(Guid jobTaskId)
+    public async Task<ActionResult<JobTaskDto>> Read(Guid jobTaskId)
     {
         var jobTask = jobTaskService.FindTask(jobTaskId);
         if (jobTask is null)
@@ -37,7 +37,7 @@ public sealed class TasksController : ControllerBase
             return NotFound();
         }
 
-        return Ok(JobTaskDto.FromJobTask(jobTask, journalService.ReadEntries(jobTaskId)));
+        return Ok(JobTaskDto.FromJobTask(jobTask, await journalService.ReadEntriesAsync(jobTaskId)));
     }
 
     /// <summary>Cancels a pending or running job task and waits until it finished.</summary>
@@ -55,11 +55,11 @@ public sealed class TasksController : ControllerBase
 
         if (!jobTaskService.Cancel(jobTask))
         {
-            return Conflict(JobTaskDto.FromJobTask(jobTask, journalService.ReadEntries(jobTaskId)));
+            return Conflict(JobTaskDto.FromJobTask(jobTask, await journalService.ReadEntriesAsync(jobTaskId)));
         }
 
         var cancelledTask = await jobTaskService.CancelWait(jobTask, cancellationToken);
 
-        return Ok(JobTaskDto.FromJobTask(cancelledTask, journalService.ReadEntries(jobTaskId)));
+        return Ok(JobTaskDto.FromJobTask(cancelledTask, await journalService.ReadEntriesAsync(jobTaskId)));
     }
 }

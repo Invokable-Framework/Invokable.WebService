@@ -28,7 +28,7 @@ public sealed class JournalController : ControllerBase
     /// <param name="jobTaskId">The unique identifier of the job task.</param>
     /// <returns>The journal entries of the job task.</returns>
     [HttpGet]
-    public ActionResult<IReadOnlyCollection<JobTaskJournalEntryDto>> ReadAll(Guid jobTaskId)
+    public async Task<ActionResult<IReadOnlyCollection<JobTaskJournalEntryDto>>> ReadAll(Guid jobTaskId)
     {
         var jobTask = jobTaskService.FindTask(jobTaskId);
         if (jobTask is null)
@@ -36,7 +36,7 @@ public sealed class JournalController : ControllerBase
             return NotFound();
         }
 
-        var entries = journalService.ReadEntries(jobTaskId).Select(JobTaskJournalEntryDto.FromEntry).ToArray();
+        var entries = (await journalService.ReadEntriesAsync(jobTaskId)).Select(JobTaskJournalEntryDto.FromEntry).ToArray();
 
         return Ok(entries);
     }

@@ -62,7 +62,7 @@ public sealed class JobsController : ControllerBase
     /// <param name="limit">The maximum number of returned job tasks; the default is 10.</param>
     /// <returns>The recorded job tasks of the job, newest first.</returns>
     [HttpGet("{jobId}/tasks")]
-    public ActionResult<IReadOnlyCollection<JobTaskDto>> ReadTasks(string jobId, [FromQuery] int limit = 10)
+    public async Task<ActionResult<IReadOnlyCollection<JobTaskDto>>> ReadTasks(string jobId, [FromQuery] int limit = 10)
     {
         var job = jobService.Find(jobId);
         if (job is null)
@@ -70,12 +70,16 @@ public sealed class JobsController : ControllerBase
             return NotFound();
         }
 
-        var jobTasks = jobTaskService
-            .ReadTasks(job)
+        var recordedTasks = (await jobTaskService.ReadTasksAsync(job))
             .OrderByDescending(task => task.SignalDate)
             .Take(limit < 1 ? 1 : limit)
-            .Select(task => JobTaskDto.FromJobTask(task, journalService.ReadEntries(task.JobTaskId)))
             .ToArray();
+
+        var jobTasks = new List<JobTaskDto>(recordedTasks.Length);
+        foreach (var task in recordedTasks)
+        {
+            jobTasks.Add(JobTaskDto.FromJobTask(task, await journalService.ReadEntriesAsync(task.JobTaskId)));
+        }
 
         return Ok(jobTasks);
     }
@@ -102,13 +106,13 @@ public sealed class JobsController : ControllerBase
             // Fire-and-forget: the execution is decoupled from the HTTP request lifetime.
             var acceptedTask = await jobService.ExecuteAsync(job, CancellationToken.None, arguments);
 
-            return Accepted(JobTaskDto.FromJobTask(acceptedTask, journalService.ReadEntries(acceptedTask.JobTaskId)));
+            return Accepted(JobTaskDto.FromJobTask(acceptedTask, await journalService.ReadEntriesAsync(acceptedTask.JobTaskId)));
         }
 
         var jobTask = jobService.Execute(job, arguments);
 
         return jobTask.Status.Status == JobTaskStatusEnum.Failed
-            ? StatusCode(StatusCodes.Status500InternalServerError, JobTaskDto.FromJobTask(jobTask, journalService.ReadEntries(jobTask.JobTaskId)))
-            : Ok(JobTaskDto.FromJobTask(jobTask, journalService.ReadEntries(jobTask.JobTaskId)));
+            ? StatusCode(StatusCodes.Status500InternalServerError, JobTaskDto.FromJobTask(jobTask, await journalService.ReadEntriesAsync(jobTask.JobTaskId)))
+            : Ok(JobTaskDto.FromJobTask(jobTask, await journalService.ReadEntriesAsync(jobTask.JobTaskId)));
     }
 }
