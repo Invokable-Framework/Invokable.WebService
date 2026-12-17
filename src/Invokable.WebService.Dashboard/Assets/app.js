@@ -203,12 +203,12 @@
     }
 
     function refresh() {
-        var jobsPromise = fetchJson('api/jobs').then(function (jobs) {
+        var jobsPromise = fetchJson('/api/dashboard/jobs').then(function (jobs) {
             state.jobs = jobs;
         });
 
         var tasksPromise = state.selectedJobId
-            ? fetchJson('api/jobs/' + encodeURIComponent(state.selectedJobId) + '/tasks?limit=25').then(function (tasks) {
+            ? fetchJson('/api/dashboard/jobs/' + encodeURIComponent(state.selectedJobId) + '/tasks?limit=25').then(function (tasks) {
                 state.tasks = tasks;
             })
             : Promise.resolve().then(function () {

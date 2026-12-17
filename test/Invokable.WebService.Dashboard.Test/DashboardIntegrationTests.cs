@@ -22,7 +22,7 @@ public class DashboardIntegrationTests
     {
         using var fixture = CreateWebHost();
 
-        var response = await fixture.HttpClient.GetAsync("/dashboard");
+        var response = await fixture.HttpClient.GetAsync("/");
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         Assert.That(response.Content.Headers.ContentType?.MediaType, Is.EqualTo("text/html"));
@@ -36,11 +36,11 @@ public class DashboardIntegrationTests
     {
         using var fixture = CreateWebHost();
 
-        var script = await fixture.HttpClient.GetAsync("/dashboard/app.js");
+        var script = await fixture.HttpClient.GetAsync("/app.js");
         Assert.That(script.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         Assert.That(script.Content.Headers.ContentType?.MediaType, Is.EqualTo("application/javascript"));
 
-        var style = await fixture.HttpClient.GetAsync("/dashboard/style.css");
+        var style = await fixture.HttpClient.GetAsync("/style.css");
         Assert.That(style.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         Assert.That(style.Content.Headers.ContentType?.MediaType, Is.EqualTo("text/css"));
     }
@@ -50,19 +50,19 @@ public class DashboardIntegrationTests
     {
         using var fixture = CreateWebHost();
 
-        var jobs = await fixture.HttpClient.GetAsync("/dashboard/api/jobs");
+        var jobs = await fixture.HttpClient.GetAsync("/api/dashboard/jobs");
         Assert.That(jobs.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var parsed = await jobs.Content.ReadFromJsonAsync<JsonElement>();
         var ids = parsed.EnumerateArray().Select(job => job.GetProperty("id").GetString()).ToArray();
         Assert.That(ids, Does.Contain("echo"));
 
-        var tasks = await fixture.HttpClient.GetAsync("/dashboard/api/jobs/echo/tasks");
+        var tasks = await fixture.HttpClient.GetAsync("/api/dashboard/jobs/echo/tasks");
         Assert.That(tasks.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
         var restApi = await fixture.HttpClient.GetAsync("/api/jobs");
         Assert.That(restApi.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
 
-        var dashboard = await fixture.HttpClient.GetAsync("/dashboard");
+        var dashboard = await fixture.HttpClient.GetAsync("/");
         Assert.That(dashboard.StatusCode, Is.EqualTo(HttpStatusCode.OK));
     }
 
@@ -91,13 +91,13 @@ public class DashboardIntegrationTests
         var execute = await httpClient.PostAsJsonAsync("/api/jobs/echo/execute", new { arguments = new { message = "hello" } });
         Assert.That(execute.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
-        var dashboardTasks = await httpClient.GetAsync("/dashboard/api/jobs/echo/tasks");
+        var dashboardTasks = await httpClient.GetAsync("/api/dashboard/jobs/echo/tasks");
         Assert.That(dashboardTasks.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var jobTasks = await dashboardTasks.Content.ReadFromJsonAsync<JsonElement>();
         Assert.That(jobTasks.GetArrayLength(), Is.GreaterThanOrEqualTo(1));
         Assert.That(jobTasks[0].GetProperty("status").GetString(), Is.EqualTo("Completed"));
 
-        var dashboardJobs = await httpClient.GetAsync("/dashboard/api/jobs");
+        var dashboardJobs = await httpClient.GetAsync("/api/dashboard/jobs");
         Assert.That(dashboardJobs.StatusCode, Is.EqualTo(HttpStatusCode.OK));
     }
 
@@ -128,7 +128,7 @@ public class DashboardIntegrationTests
         var script = await httpClient.GetAsync("/status/app.js");
         Assert.That(script.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
-        var data = await httpClient.GetAsync("/status/api/jobs");
+        var data = await httpClient.GetAsync("/api/dashboard/jobs");
         Assert.That(data.StatusCode, Is.EqualTo(HttpStatusCode.OK));
     }
 
@@ -183,7 +183,7 @@ public class DashboardIntegrationTests
         var authenticated = await httpClient.GetAsync("/status");
         Assert.That(authenticated.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
-        var data = await httpClient.GetAsync("/status/api/jobs");
+        var data = await httpClient.GetAsync("/api/dashboard/jobs");
         Assert.That(data.StatusCode, Is.EqualTo(HttpStatusCode.OK));
     }
 
@@ -218,12 +218,18 @@ public class DashboardIntegrationTests
         var withApiKey = await httpClient.GetAsync("/status");
         Assert.That(withApiKey.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
 
+        var withApiKeyOnData = await httpClient.GetAsync("/api/dashboard/jobs");
+        Assert.That(withApiKeyOnData.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+
         httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
             "Basic",
             Convert.ToBase64String(Encoding.UTF8.GetBytes("user:password")));
 
         var withBasic = await httpClient.GetAsync("/status");
         Assert.That(withBasic.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+
+        var withBasicOnData = await httpClient.GetAsync("/api/dashboard/jobs");
+        Assert.That(withBasicOnData.StatusCode, Is.EqualTo(HttpStatusCode.OK));
     }
 
     private sealed class TestCredentialValidator : IDashboardCredentialValidator

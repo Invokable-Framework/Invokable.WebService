@@ -12,19 +12,19 @@ using System.Threading.Tasks;
 
 namespace Invokable.WebService.Dashboard.Endpoints;
 
-/// <summary>Maps the data endpoints of the dashboard below its base path.</summary>
+/// <summary>Maps the data endpoints of the dashboard below the fixed prefix "/api/dashboard".</summary>
 /// <remarks>The endpoints resolve the Invokable job services from the request scope of the host application's container.</remarks>
 internal static class DashboardDataEndpoints
 {
     /// <summary>Maps the data endpoints of the dashboard.</summary>
     /// <param name="endpoints">The endpoint route builder of the web service pipeline.</param>
-    /// <param name="basePath">The base path of the dashboard, for example "/dashboard".</param>
     /// <param name="authorizationPolicy">The authorization policy required by the endpoints, or <see langword="null"/> when the endpoints are open.</param>
-    public static void Map(IEndpointRouteBuilder endpoints, string basePath, string? authorizationPolicy)
+    /// <remarks>The data endpoints live below the fixed prefix "/api/dashboard" so they never collide with the REST API of the host application.</remarks>
+    public static void Map(IEndpointRouteBuilder endpoints, string? authorizationPolicy)
     {
         ArgumentNullException.ThrowIfNull(endpoints);
 
-        var jobs = endpoints.MapGet(basePath + "/api/jobs", async context =>
+        var jobs = endpoints.MapGet("/api/dashboard/jobs", async context =>
         {
             var jobService = context.RequestServices.GetRequiredService<IJobService>();
             var jobTaskService = context.RequestServices.GetRequiredService<IJobTaskService>();
@@ -37,7 +37,7 @@ internal static class DashboardDataEndpoints
             await context.Response.WriteAsJsonAsync(jobs, WebServiceJsonOptions.SerializerOptions, context.RequestAborted);
         });
 
-        var tasks = endpoints.MapGet(basePath + "/api/jobs/{jobId}/tasks", async context =>
+        var tasks = endpoints.MapGet("/api/dashboard/jobs/{jobId}/tasks", async context =>
         {
             var jobId = context.Request.RouteValues["jobId"] as string ?? string.Empty;
             var jobService = context.RequestServices.GetRequiredService<IJobService>();

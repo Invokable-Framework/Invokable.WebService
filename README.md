@@ -108,9 +108,10 @@ The application now serves:
 | `GET /api/tasks/{jobTaskId}/journal` | RestAPI | The journal entries of one execution. |
 | `GET /api/pipeline/middleware` | RestAPI | The registered execution middleware types in pipeline order. |
 | `GET /api/execution-conditions/groups` | RestAPI | The registered condition groups with their condition types. |
-| `GET /dashboard` | Dashboard | The dashboard page. |
-| `GET /dashboard/api/jobs` | Dashboard | The jobs of the dashboard, including running and queued counts. |
-| `GET /dashboard/api/jobs/{jobId}/tasks?limit=10` | Dashboard | The recorded job tasks of a job, newest first. |
+| `GET /` | Dashboard | The dashboard page. The UI path is configurable (`dashboard.Path`, default `/`). |
+| `GET /app.js`, `GET /style.css` | Dashboard | The assets of the dashboard, served below the UI path. |
+| `GET /api/dashboard/jobs` | Dashboard | The jobs of the dashboard, including running and queued counts. The dashboard data endpoints always live below the fixed prefix `/api/dashboard`, independent of the UI path. |
+| `GET /api/dashboard/jobs/{jobId}/tasks?limit=10` | Dashboard | The recorded job tasks of a job, newest first. |
 
 ### Executing a job through the REST API
 
@@ -143,7 +144,7 @@ The dashboard accepts its own options:
 ```csharp
 webService.AddDashboard(dashboard =>
 {
-    dashboard.Path = "/status";                    // default: "/dashboard"
+    dashboard.Path = "/status";                    // default: "/" (the root of the web service)
     dashboard.Title = "My Jobs";
 });
 ```

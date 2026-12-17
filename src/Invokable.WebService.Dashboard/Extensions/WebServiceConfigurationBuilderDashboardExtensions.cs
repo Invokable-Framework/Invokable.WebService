@@ -25,7 +25,7 @@ public static class WebServiceConfigurationBuilderDashboardExtensions
     /// <param name="builder">The web service configuration builder receiving the dashboard.</param>
     /// <param name="configure">An optional callback that configures the dashboard and its authentication.</param>
     /// <returns>The same builder, allowing additional registrations to be chained.</returns>
-    /// <remarks>The dashboard serves its own data endpoints below its base path and does not require the REST API package. The Invokable job services of the host application must be registered.</remarks>
+    /// <remarks>The dashboard serves its UI below its base path (default "/") and its data endpoints below the fixed prefix "/api/dashboard"; it does not require the REST API package. The Invokable job services of the host application must be registered.</remarks>
     public static InvokableWebServiceConfigurationBuilder AddDashboard(this InvokableWebServiceConfigurationBuilder builder, Action<DashboardConfigurationBuilder>? configure = null)
     {
         ArgumentNullException.ThrowIfNull(builder);
@@ -49,12 +49,13 @@ public static class WebServiceConfigurationBuilderDashboardExtensions
     private static void MapDashboardEndpoints(IEndpointRouteBuilder endpoints, DashboardOptions options, string healthEndpointPath, string? authorizationPolicy)
     {
         var assembly = typeof(WebServiceConfigurationBuilderDashboardExtensions).Assembly;
-        var basePath = string.IsNullOrWhiteSpace(options.Path) ? "/dashboard" : options.Path.TrimEnd('/');
+        var basePath = (options.Path ?? string.Empty).Trim().TrimEnd('/');
+        var indexPath = basePath.Length == 0 ? "/" : basePath;
 
-        var index = endpoints.MapGet(basePath, context => ServeIndexAsync(context, assembly, options, basePath, healthEndpointPath));
+        var index = endpoints.MapGet(indexPath, context => ServeIndexAsync(context, assembly, options, basePath, healthEndpointPath));
         var script = endpoints.MapGet(basePath + "/app.js", context => ServeResourceAsync(context, assembly, ScriptResourceName, "application/javascript; charset=utf-8"));
         var style = endpoints.MapGet(basePath + "/style.css", context => ServeResourceAsync(context, assembly, StyleResourceName, "text/css; charset=utf-8"));
-        DashboardDataEndpoints.Map(endpoints, basePath, authorizationPolicy);
+        DashboardDataEndpoints.Map(endpoints, authorizationPolicy);
 
         if (authorizationPolicy is not null)
         {
