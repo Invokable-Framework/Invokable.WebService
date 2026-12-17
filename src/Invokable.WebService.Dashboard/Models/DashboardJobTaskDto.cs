@@ -18,6 +18,9 @@ public sealed class DashboardJournalEntryDto
     /// <summary>Gets the formatted message of the entry.</summary>
     public string Message { get; init; } = string.Empty;
 
+    /// <summary>Gets the full representation of the logged exception, if the entry carries one.</summary>
+    public string? StackTrace { get; init; }
+
     /// <summary>Creates a DTO from a journal entry.</summary>
     /// <param name="entry">The journal entry.</param>
     public static DashboardJournalEntryDto FromEntry(JobTaskJournalEntry entry)
@@ -28,7 +31,8 @@ public sealed class DashboardJournalEntryDto
         {
             Timestamp = entry.Timestamp,
             Level = entry.Level,
-            Message = entry.Message
+            Message = entry.Message,
+            StackTrace = entry.StackTrace
         };
     }
 }

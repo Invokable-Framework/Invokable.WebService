@@ -356,6 +356,111 @@ public class DashboardIntegrationTests
         Assert.That(execute.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
     }
 
+    [Test]
+    public async Task Pipeline_endpoint_returns_the_registered_pipeline()
+    {
+        var port = GetFreePort();
+        var hostBuilder = Host.CreateApplicationBuilder();
+        hostBuilder.Services.AddInvokable(configure =>
+        {
+            configure.ConfigureJobs(TestJobs.Register);
+            configure.AddWebService(port, webService => webService.AddDashboard());
+        });
+
+        using var host = hostBuilder.Build();
+        host.Start();
+        using var httpClient = new HttpClient { BaseAddress = new Uri($"http://localhost:{port}") };
+
+        var response = await httpClient.GetAsync("/api/dashboard/pipeline");
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var payload = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.That(payload.TryGetProperty("middleware", out var middleware), Is.True);
+        Assert.That(middleware.ValueKind, Is.EqualTo(JsonValueKind.Array));
+        Assert.That(payload.TryGetProperty("conditionGroups", out var groups), Is.True);
+        Assert.That(groups.ValueKind, Is.EqualTo(JsonValueKind.Array));
+    }
+
+    [Test]
+    public async Task Jobs_endpoint_reports_failed_tasks_and_parameters()
+    {
+        var port = GetFreePort();
+        var hostBuilder = Host.CreateApplicationBuilder();
+        hostBuilder.Services.AddInvokable(configure =>
+        {
+            configure.ConfigureJobs(TestJobs.Register);
+            configure.AddWebService(port, webService => webService.AddDashboard());
+        });
+
+        using var host = hostBuilder.Build();
+        host.Start();
+        using var httpClient = new HttpClient { BaseAddress = new Uri($"http://localhost:{port}") };
+
+        await httpClient.PostAsJsonAsync("/api/dashboard/jobs/fail/execute", new { });
+        await WaitForTaskStatusAsync(httpClient, "fail", "Failed");
+
+        var jobs = await httpClient.GetFromJsonAsync<JsonElement>("/api/dashboard/jobs");
+        var failJob = jobs.EnumerateArray().Single(job => job.GetProperty("id").GetString() == "fail");
+        Assert.That(failJob.GetProperty("failedTasks").GetInt32(), Is.EqualTo(1));
+
+        var echoJob = jobs.EnumerateArray().Single(job => job.GetProperty("id").GetString() == "echo");
+        var parameters = echoJob.GetProperty("parameters");
+        Assert.That(parameters.GetArrayLength(), Is.EqualTo(1));
+        Assert.That(parameters[0].GetProperty("name").GetString(), Is.EqualTo("message"));
+        Assert.That(parameters[0].GetProperty("type").GetString(), Is.EqualTo("String"));
+
+        var noopJob = jobs.EnumerateArray().Single(job => job.GetProperty("id").GetString() == "noop");
+        Assert.That(noopJob.GetProperty("parameters").GetArrayLength(), Is.EqualTo(0));
+    }
+
+    [Test]
+    public async Task Journal_of_a_failed_task_carries_the_stack_trace()
+    {
+        var port = GetFreePort();
+        var hostBuilder = Host.CreateApplicationBuilder();
+        hostBuilder.Services.AddInvokable(configure =>
+        {
+            configure.ConfigureJobs(TestJobs.Register);
+            configure.AddWebService(port, webService => webService.AddDashboard());
+        });
+
+        using var host = hostBuilder.Build();
+        host.Start();
+        using var httpClient = new HttpClient { BaseAddress = new Uri($"http://localhost:{port}") };
+
+        await httpClient.PostAsJsonAsync("/api/dashboard/jobs/fail/execute", new { });
+        await WaitForTaskStatusAsync(httpClient, "fail", "Failed");
+
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        var found = false;
+        while (DateTime.UtcNow < deadline && !found)
+        {
+            var tasks = await httpClient.GetFromJsonAsync<JsonElement>("/api/dashboard/jobs/fail/tasks?limit=10");
+            foreach (var task in tasks.EnumerateArray())
+            {
+                foreach (var entry in task.GetProperty("journal").EnumerateArray())
+                {
+                    if (entry.TryGetProperty("stackTrace", out var trace) && (trace.GetString() ?? string.Empty).Contains("boom"))
+                    {
+                        found = true;
+                        break;
+                    }
+                }
+
+                if (found)
+                {
+                    break;
+                }
+            }
+
+            if (!found)
+            {
+                await Task.Delay(100);
+            }
+        }
+
+        Assert.That(found, Is.True, "No journal entry with a stack trace was recorded.");
+    }
+
     private static async Task<JsonElement> WaitForTaskStatusAsync(HttpClient httpClient, string jobId, string status, int timeoutSeconds = 10)
     {
         var deadline = DateTime.UtcNow.AddSeconds(timeoutSeconds);
@@ -508,6 +613,7 @@ public class DashboardIntegrationTests
             jobs.Add((Func<string, string>)(message => message)).Id("echo");
             jobs.Add((Func<int, int, int>)((left, right) => left + right)).Id("add");
             jobs.Add((Action)(() => { })).Id("noop");
+            jobs.Add((Action)(() => throw new InvalidOperationException("boom"))).Id("fail");
             jobs.Add((Func<CancellationToken, Task>)(async cancellationToken => await Task.Delay(Timeout.Infinite, cancellationToken))).Id("wait-forever");
         }
     }

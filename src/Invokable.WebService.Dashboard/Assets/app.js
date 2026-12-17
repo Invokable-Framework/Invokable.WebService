@@ -7,13 +7,18 @@
         tasks: [],
         selectedTaskId: null,
         tasksFilter: 'All',
-        executeJobId: null
+        executeJobId: null,
+        sortColumn: null,
+        sortDirection: 'desc',
+        journalErrorsOnly: false,
+        openTraces: {}
     };
 
     var healthPath = document.body.getAttribute('data-health-path') || '/health';
 
     var lastJobsHtml = null;
     var lastTasksHtml = null;
+    var lastChartHtml = null;
     var refreshScheduled = false;
     var eventSource = null;
 
@@ -28,12 +33,19 @@
         tasksContent: document.getElementById('tasks-content'),
         tasksEmpty: document.getElementById('tasks-empty'),
         taskRows: document.getElementById('task-rows'),
+        taskTableHead: document.querySelector('#task-table thead'),
+        taskChart: document.getElementById('task-chart'),
+        infoButton: document.getElementById('info-button'),
+        infoDialog: document.getElementById('info-dialog'),
+        infoContent: document.getElementById('info-content'),
+        infoClose: document.getElementById('info-close'),
         statusJobs: document.getElementById('status-jobs'),
         statusRuns: document.getElementById('status-runs'),
         statusConnection: document.getElementById('status-connection'),
         statusRefresh: document.getElementById('status-refresh'),
         executeDialog: document.getElementById('execute-dialog'),
         executeJobId: document.getElementById('execute-job-id'),
+        executeParameters: document.getElementById('execute-parameters'),
         executeArguments: document.getElementById('execute-arguments'),
         executeError: document.getElementById('execute-error'),
         executeRun: document.getElementById('execute-run'),
@@ -175,10 +187,26 @@
         elements.detailPlaceholder.classList.add('hidden');
         elements.tasksContent.classList.remove('hidden');
 
-        var html = '';
-        state.tasks.filter(function (task) {
+        var tasks = state.tasks.filter(function (task) {
             return state.tasksFilter === 'All' || task.status === state.tasksFilter;
-        }).forEach(function (task) {
+        });
+        if (state.sortColumn) {
+            var direction = state.sortDirection === 'asc' ? 1 : -1;
+            tasks = tasks.slice().sort(function (left, right) {
+                var leftValue = sortValue(left, state.sortColumn);
+                var rightValue = sortValue(right, state.sortColumn);
+                if (leftValue < rightValue) {
+                    return -direction;
+                }
+                if (leftValue > rightValue) {
+                    return direction;
+                }
+                return 0;
+            });
+        }
+
+        var html = '';
+        tasks.forEach(function (task) {
             var selected = task.jobTaskId === state.selectedTaskId ? ' selected' : '';
             var cancellable = task.status === 'Running' || task.status === 'Pending';
             html += '<tr class="task-row' + selected + '" data-task-id="' + esc(task.jobTaskId) + '">'
@@ -197,9 +225,7 @@
                 html += renderJournalRow(task);
             }
         });
-        if (state.tasks.filter(function (task) {
-            return state.tasksFilter === 'All' || task.status === state.tasksFilter;
-        }).length === 0) {
+        if (tasks.length === 0) {
             elements.tasksEmpty.classList.remove('hidden');
         } else {
             elements.tasksEmpty.classList.add('hidden');
@@ -208,26 +234,166 @@
             lastTasksHtml = html;
             elements.taskRows.innerHTML = html;
         }
+        updateSortHeaders();
+        renderChart();
+    }
+
+    function sortValue(task, column) {
+        switch (column) {
+            case 'jobTaskId':
+                return task.jobTaskId || '';
+            case 'status':
+                return task.status || '';
+            case 'state':
+                return task.state || '';
+            case 'signalDate':
+                return task.signalDate || '';
+            case 'startDate':
+                return task.startDate || '';
+            case 'endDate':
+                return task.endDate || '';
+            case 'duration':
+                return parseDurationSeconds(task.totalDuration || task.executionDuration);
+            default:
+                return '';
+        }
+    }
+
+    function parseDurationSeconds(value) {
+        if (!value) {
+            return 0;
+        }
+        var parts = String(value).split(':');
+        if (parts.length === 3) {
+            return parseInt(parts[0], 10) * 3600 + parseInt(parts[1], 10) * 60 + parseFloat(parts[2]);
+        }
+        return parseFloat(parts[0]) || 0;
+    }
+
+    function updateSortHeaders() {
+        elements.taskTableHead.querySelectorAll('th[data-sort]').forEach(function (header) {
+            var active = header.getAttribute('data-sort') === state.sortColumn;
+            header.classList.toggle('sorted', active);
+            header.classList.toggle('asc', active && state.sortDirection === 'asc');
+            header.classList.toggle('desc', active && state.sortDirection === 'desc');
+        });
+    }
+
+    function renderChart() {
+        var tasks = state.tasks.slice().reverse();
+        var points = [];
+        var failedIndexes = [];
+        var maxSeconds = 0;
+        tasks.forEach(function (task, index) {
+            var seconds = parseDurationSeconds(task.totalDuration || task.executionDuration);
+            points.push(seconds);
+            if (seconds > maxSeconds) {
+                maxSeconds = seconds;
+            }
+            if (task.status === 'Failed') {
+                failedIndexes.push(index);
+            }
+        });
+
+        var html = '';
+        if (points.length >= 2) {
+            var width = 100;
+            var height = 30;
+            var step = width / (points.length - 1);
+            var path = '';
+            var markers = '';
+            points.forEach(function (seconds, index) {
+                var x = (index * step).toFixed(2);
+                var y = (height - (maxSeconds > 0 ? (seconds / maxSeconds) * (height - 2) : 0) - 1).toFixed(2);
+                path += (index === 0 ? 'M' : 'L') + x + ',' + y;
+                if (failedIndexes.indexOf(index) !== -1) {
+                    markers += '<circle cx="' + x + '" cy="' + y + '" r="2" fill="var(--error)" />';
+                }
+            });
+            var successCount = tasks.filter(function (task) { return task.status === 'Completed'; }).length;
+            var rate = Math.round((successCount / tasks.length) * 100);
+            html = '<div class="chart-header"><span class="chart-title">Duration of the last ' + points.length + ' executions</span>'
+                + '<span class="chart-rate">' + rate + '% successful</span></div>'
+                + '<svg class="sparkline" viewBox="0 0 ' + width + ' ' + height + '" preserveAspectRatio="none"><path d="' + path + '" fill="none" stroke="var(--running)" stroke-width="1.5" />' + markers + '</svg>';
+        }
+
+        elements.taskChart.classList.toggle('hidden', html === '');
+        if (html !== lastChartHtml) {
+            lastChartHtml = html;
+            elements.taskChart.innerHTML = html;
+        }
+    }
+
+    function elapsedAt(task, entry) {
+        if (!task.startDate || !entry.timestamp) {
+            return '—';
+        }
+        var seconds = (new Date(entry.timestamp) - new Date(task.startDate)) / 1000;
+        if (seconds < 0) {
+            seconds = 0;
+        }
+        return formatElapsed(seconds);
+    }
+
+    function formatElapsed(seconds) {
+        if (seconds < 1) {
+            return Math.round(seconds * 1000) + ' ms';
+        }
+        if (seconds < 60) {
+            return (Math.round(seconds * 10) / 10) + ' s';
+        }
+        var minutes = Math.floor(seconds / 60);
+        var rest = Math.round(seconds - minutes * 60);
+        if (rest === 60) {
+            minutes += 1;
+            rest = 0;
+        }
+        if (minutes < 60) {
+            return minutes + ' min ' + rest + ' s';
+        }
+        var hours = Math.floor(minutes / 60);
+        return hours + ' h ' + (minutes - hours * 60) + ' min';
     }
 
     function renderJournalRow(task) {
         var entries = task.journal || [];
+        var shown = state.journalErrorsOnly
+            ? entries.filter(function (entry) { return entry.level === 'Error' || entry.level === 'Warning'; })
+            : entries;
         var body = '';
-        if (entries.length === 0) {
-            body = '<div class="empty">No journal entries recorded for this job task.</div>';
+        if (shown.length === 0) {
+            body = '<div class="empty">' + (entries.length === 0
+                ? 'No journal entries recorded for this job task.'
+                : 'No error or warning entries recorded for this job task.') + '</div>';
         } else {
             var rows = '';
-            entries.forEach(function (entry) {
+            shown.forEach(function (entry) {
+                var traceKey = task.jobTaskId + ':' + entry.timestamp;
+                var messageCell = esc(entry.message);
+                if (entry.stackTrace) {
+                    var open = state.openTraces[traceKey] ? ' open' : '';
+                    messageCell += '<details class="trace-details"' + open + ' data-trace-key="' + esc(traceKey) + '">'
+                        + '<summary>Stack trace</summary>'
+                        + '<pre class="trace-pre">' + esc(entry.stackTrace) + '</pre>'
+                        + '</details>';
+                }
                 rows += '<tr>'
                     + '<td class="mono">' + esc(formatTime(entry.timestamp)) + '</td>'
+                    + '<td class="mono">' + esc(elapsedAt(task, entry)) + '</td>'
                     + '<td class="level level-' + esc(String(entry.level || '').toLowerCase()) + '">' + esc(entry.level) + '</td>'
-                    + '<td>' + esc(entry.message) + '</td>'
+                    + '<td>' + messageCell + '</td>'
                     + '</tr>';
             });
-            body = '<table class="data-table"><thead><tr><th>Timestamp</th><th>Level</th><th>Message</th></tr></thead><tbody>' + rows + '</tbody></table>';
+            body = '<table class="data-table">'
+                + '<colgroup><col class="journal-col-timestamp"><col class="journal-col-elapsed"><col class="journal-col-level"><col></colgroup>'
+                + '<thead><tr><th>Timestamp</th><th>Elapsed</th><th>Level</th><th>Message</th></tr></thead><tbody>' + rows + '</tbody></table>';
         }
 
-        return '<tr class="journal-row"><td colspan="8"><div class="journal-inline">' + body + '</div></td></tr>';
+        var header = '<div class="journal-inline-header"><span class="journal-inline-title">Journal (' + shown.length + '/' + entries.length + ')</span>'
+            + '<button type="button" class="journal-filter' + (state.journalErrorsOnly ? ' active' : '') + '" data-journal-filter>'
+            + (state.journalErrorsOnly ? 'Show all' : 'Errors only') + '</button></div>';
+
+        return '<tr class="journal-row"><td colspan="8"><div class="journal-inline">' + header + body + '</div></td></tr>';
     }
 
     function renderStatusBar() {
@@ -280,10 +446,28 @@
         var jobId = item.getAttribute('data-job-id');
         state.selectedJobId = state.selectedJobId === jobId ? null : jobId;
         state.selectedTaskId = null;
+        updateHash();
         refresh();
     });
 
     elements.taskRows.addEventListener('click', function (event) {
+        var traceSummary = event.target.closest('.trace-details > summary');
+        if (traceSummary) {
+            var details = traceSummary.parentElement;
+            var traceKey = details.getAttribute('data-trace-key');
+            if (details.open) {
+                delete state.openTraces[traceKey];
+            } else {
+                state.openTraces[traceKey] = true;
+            }
+            return;
+        }
+        var journalFilter = event.target.closest('[data-journal-filter]');
+        if (journalFilter) {
+            state.journalErrorsOnly = !state.journalErrorsOnly;
+            renderTasks();
+            return;
+        }
         var cancelButton = event.target.closest('.cancel-button');
         if (cancelButton) {
             cancelTask(cancelButton.getAttribute('data-cancel-id'));
@@ -295,8 +479,78 @@
         }
         var taskId = row.getAttribute('data-task-id');
         state.selectedTaskId = state.selectedTaskId === taskId ? null : taskId;
+        updateHash();
         renderTasks();
     });
+
+    elements.taskTableHead.addEventListener('click', function (event) {
+        var header = event.target.closest('th[data-sort]');
+        if (!header) {
+            return;
+        }
+        var column = header.getAttribute('data-sort');
+        if (state.sortColumn === column) {
+            state.sortDirection = state.sortDirection === 'asc' ? 'desc' : 'asc';
+        } else {
+            state.sortColumn = column;
+            state.sortDirection = 'desc';
+        }
+        renderTasks();
+    });
+
+    elements.infoButton.addEventListener('click', function () {
+        openInfoDialog();
+    });
+
+    elements.infoClose.addEventListener('click', function () {
+        elements.infoDialog.close();
+    });
+
+    elements.infoDialog.addEventListener('close', function () {
+        elements.infoContent.innerHTML = '<div class="empty">Loading…</div>';
+    });
+
+    async function openInfoDialog() {
+        elements.infoDialog.showModal();
+        try {
+            var response = await fetch('/api/dashboard/pipeline');
+            if (!response.ok) {
+                throw new Error('Request failed: ' + response.status + ' ' + response.statusText);
+            }
+            renderPipelineInfo(await response.json());
+        } catch (error) {
+            elements.infoContent.innerHTML = '<div class="empty">Pipeline information could not be loaded: ' + esc(error.message) + '</div>';
+        }
+    }
+
+    function renderPipelineInfo(pipeline) {
+        var html = '<div class="pipeline-section"><div class="pane-header">Middleware</div>';
+        if (pipeline.middleware.length === 0) {
+            html += '<div class="empty">No middleware registered.</div>';
+        } else {
+            html += '<ol class="pipeline-list">';
+            pipeline.middleware.forEach(function (item, index) {
+                html += '<li><span class="pipeline-order">' + (index + 1) + '</span><span class="mono">' + esc(item.type) + '</span></li>';
+            });
+            html += '</ol>';
+        }
+        html += '</div><div class="pipeline-section"><div class="pane-header">Condition Groups</div>';
+        if (pipeline.conditionGroups.length === 0) {
+            html += '<div class="empty">No condition groups registered.</div>';
+        } else {
+            html += '<div class="condition-groups">';
+            pipeline.conditionGroups.forEach(function (group) {
+                html += '<div class="condition-group"><div class="mono condition-group-type">' + esc(group.type) + '</div><ul>';
+                group.conditionTypes.forEach(function (conditionType) {
+                    html += '<li class="mono">' + esc(conditionType) + '</li>';
+                });
+                html += '</ul></div>';
+            });
+            html += '</div>';
+        }
+        html += '</div>';
+        elements.infoContent.innerHTML = html;
+    }
 
     elements.taskFilters.addEventListener('click', function (event) {
         var chip = event.target.closest('.filter-chip');
@@ -346,6 +600,16 @@
 
     function openExecuteDialog(jobId) {
         state.executeJobId = jobId;
+        var job = findJob(jobId);
+        var parameters = job ? (job.parameters || []) : [];
+        if (parameters.length === 0) {
+            elements.executeParameters.textContent = 'This job takes no arguments.';
+        } else {
+            elements.executeParameters.textContent = 'Arguments: ' + parameters.map(function (parameter) {
+                return parameter.name + ' (' + parameter.type + ')';
+            }).join(', ');
+        }
+        elements.executeParameters.classList.remove('hidden');
         elements.executeJobId.textContent = jobId;
         elements.executeArguments.value = '';
         elements.executeError.textContent = '';
@@ -454,6 +718,37 @@
         };
     }
 
+    function parseHash() {
+        var hash = location.hash.replace(/^#/, '');
+        if (!hash) {
+            return;
+        }
+        hash.split('&').forEach(function (part) {
+            var pair = part.split('=');
+            if (pair[0] === 'job' && pair[1]) {
+                state.selectedJobId = decodeURIComponent(pair[1]);
+            }
+            if (pair[0] === 'task' && pair[1]) {
+                state.selectedTaskId = decodeURIComponent(pair[1]);
+            }
+        });
+    }
+
+    function updateHash() {
+        var parts = [];
+        if (state.selectedJobId) {
+            parts.push('job=' + encodeURIComponent(state.selectedJobId));
+        }
+        if (state.selectedTaskId) {
+            parts.push('task=' + encodeURIComponent(state.selectedTaskId));
+        }
+        var target = location.pathname + location.search + (parts.length > 0 ? '#' + parts.join('&') : '');
+        if (location.pathname + location.search + location.hash !== target) {
+            history.replaceState(null, '', target);
+        }
+    }
+
+    parseHash();
     refresh();
     connectEvents();
 })();

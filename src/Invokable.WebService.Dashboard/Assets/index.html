@@ -15,7 +15,10 @@
     </header>
     <main class="content">
         <section class="pane" id="jobs-pane">
-            <div class="pane-header">Jobs</div>
+            <div class="pane-header jobs-header">
+                <span>Jobs</span>
+                <button type="button" id="info-button" class="info-button" title="Pipeline and condition information">ⓘ</button>
+            </div>
             <p id="error" class="error hidden"></p>
             <p id="jobs-empty" class="empty hidden">No jobs registered.</p>
             <div id="job-list" class="job-list"></div>
@@ -32,17 +35,18 @@
             </div>
             <div id="detail-placeholder" class="empty">Select a job on the left to view its job tasks.</div>
             <div id="tasks-content" class="hidden">
+                <div id="task-chart" class="task-chart hidden"></div>
                 <div id="tasks-empty" class="empty hidden">No executions recorded.</div>
                 <table class="data-table" id="task-table">
                     <thead>
                         <tr>
-                            <th>ID</th>
-                            <th>Status</th>
-                            <th>State</th>
-                            <th>Signal</th>
-                            <th>Start</th>
-                            <th>End</th>
-                            <th>Duration</th>
+                            <th data-sort="jobTaskId">ID</th>
+                            <th data-sort="status">Status</th>
+                            <th data-sort="state">State</th>
+                            <th data-sort="signalDate">Signal</th>
+                            <th data-sort="startDate">Start</th>
+                            <th data-sort="endDate">End</th>
+                            <th data-sort="duration">Duration</th>
                             <th class="actions-col"></th>
                         </tr>
                     </thead>
@@ -62,11 +66,21 @@
         <form method="dialog" class="execute-form">
             <div class="execute-title">Execute job <span id="execute-job-id" class="mono"></span></div>
             <label class="execute-label" for="execute-arguments">Arguments (JSON object, optional)</label>
+            <p id="execute-parameters" class="execute-parameters hidden"></p>
             <textarea id="execute-arguments" class="execute-arguments mono" rows="5" placeholder='{"message": "hello"}' spellcheck="false"></textarea>
             <p id="execute-error" class="execute-error hidden"></p>
             <div class="execute-actions">
                 <button type="button" id="execute-cancel" class="dialog-button">Cancel</button>
                 <button type="button" id="execute-run" class="dialog-button primary">Run</button>
+            </div>
+        </form>
+    </dialog>
+    <dialog id="info-dialog">
+        <form method="dialog" class="info-form">
+            <div class="info-title">Pipeline &amp; Conditions</div>
+            <div id="info-content" class="info-content"><div class="empty">Loading…</div></div>
+            <div class="execute-actions">
+                <button type="button" id="info-close" class="dialog-button">Close</button>
             </div>
         </form>
     </dialog>

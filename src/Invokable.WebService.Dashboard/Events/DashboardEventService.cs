@@ -43,7 +43,7 @@ public sealed class DashboardEventService
     /// <param name="entry">The recorded entry.</param>
     public void PublishJournalEvent(IJobTask jobTask, JobTaskJournalEntry entry)
     {
-        Publish("journal", new { jobId = jobTask.Job.Id, jobTaskId = jobTask.JobTaskId, timestamp = entry.Timestamp, level = entry.Level.ToString(), message = entry.Message });
+        Publish("journal", new { jobId = jobTask.Job.Id, jobTaskId = jobTask.JobTaskId, timestamp = entry.Timestamp, level = entry.Level.ToString(), message = entry.Message, stackTrace = entry.StackTrace });
     }
 
     private void Publish(string eventName, object payload)

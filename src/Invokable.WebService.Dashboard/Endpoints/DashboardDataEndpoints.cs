@@ -1,3 +1,5 @@
+using Invokable.Conditions;
+using Invokable.Pipeline;
 using Invokable.Service;
 using Invokable.WebService;
 using Invokable.WebService.Authentication;
@@ -133,12 +135,33 @@ internal static class DashboardDataEndpoints
             await context.Response.WriteAsJsonAsync(DashboardJobTaskDto.FromJobTask(jobTask, journalService.ReadEntries(jobTaskId)), WebServiceJsonOptions.SerializerOptions, context.RequestAborted);
         });
 
+        var pipeline = endpoints.MapGet("/api/dashboard/pipeline", async context =>
+        {
+            var pipelineCatalog = context.RequestServices.GetRequiredService<IExecutionPipelineCatalog>();
+            var conditionCatalog = context.RequestServices.GetRequiredService<IExecutionConditionCatalog>();
+
+            var payload = new
+            {
+                middleware = pipelineCatalog.MiddlewareTypes.Select(type => new { type = type.FullName ?? type.Name }).ToArray(),
+                conditionGroups = conditionCatalog.ConditionGroups.Select(group => new
+                {
+                    type = group.GetType().FullName ?? group.GetType().Name,
+                    conditionTypes = group is IExecutionConditionGroup<IExecutionCondition> typedGroup
+                        ? typedGroup.ExecutionConditions.Select(condition => condition.GetType().FullName ?? condition.GetType().Name).ToArray()
+                        : Array.Empty<string>()
+                }).ToArray()
+            };
+
+            await context.Response.WriteAsJsonAsync(payload, WebServiceJsonOptions.SerializerOptions, context.RequestAborted);
+        });
+
         if (authorizationPolicy is not null)
         {
             jobs.RequireAuthorization(authorizationPolicy);
             tasks.RequireAuthorization(authorizationPolicy);
             execute.RequireAuthorization(authorizationPolicy);
             cancel.RequireAuthorization(authorizationPolicy);
+            pipeline.RequireAuthorization(authorizationPolicy);
         }
 
         var events = endpoints.MapGet("/api/dashboard/events", async context =>

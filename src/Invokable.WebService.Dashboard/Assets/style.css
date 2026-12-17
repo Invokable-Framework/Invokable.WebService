@@ -252,8 +252,8 @@ body.resizing {
 }
 
 .count-running {
-    background: rgba(79, 193, 255, 0.16);
-    color: var(--running);
+    background: rgba(78, 201, 176, 0.16);
+    color: var(--ok);
 }
 
 .count-pending {
@@ -273,16 +273,46 @@ body.resizing {
     min-height: 0;
 }
 
-.journal-row td {
+tr.task-row.selected td {
+    border-bottom: none;
+}
+
+.journal-row > td {
     padding: 0 !important;
     border-bottom: 1px solid var(--border);
+    background: rgba(9, 71, 113, 0.3);
 }
 
 .journal-inline {
-    max-height: 240px;
-    overflow-y: auto;
+    margin: 0 12px 8px 26px;
+    padding: 4px 10px 6px;
+    border-left: 2px solid var(--accent);
     background: rgba(0, 0, 0, 0.18);
-    padding: 4px 0;
+}
+
+.journal-inline .data-table {
+    table-layout: fixed;
+}
+
+.journal-inline .data-table th {
+    position: static;
+}
+
+.journal-inline col.journal-col-timestamp {
+    width: 140px;
+}
+
+.journal-inline col.journal-col-elapsed {
+    width: 84px;
+}
+
+.journal-inline col.journal-col-level {
+    width: 96px;
+}
+
+.journal-inline .data-table th:nth-child(3),
+.journal-inline .data-table td:nth-child(3) {
+    padding-right: 18px;
 }
 
 .journal-inline .data-table td {
@@ -498,6 +528,285 @@ tr.task-row.selected {
 
 .cancel-button:hover {
     background: rgba(241, 76, 76, 0.16);
+}
+
+/* ── Jobs header with info button ──────────────────────── */
+
+.jobs-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+}
+
+.info-button {
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    background: var(--panel-header);
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.info-button:hover {
+    background: var(--selected);
+    border-color: var(--accent);
+    color: var(--text);
+}
+
+/* ── Info dialog ───────────────────────────────────────── */
+
+dialog#info-dialog {
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--panel);
+    color: var(--text);
+    padding: 0;
+    min-width: 480px;
+    max-width: 80vw;
+}
+
+dialog#info-dialog::backdrop {
+    background: rgba(0, 0, 0, 0.55);
+}
+
+.info-form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px 16px;
+}
+
+.info-title {
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.info-content {
+    max-height: 60vh;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+}
+
+.info-content .pipeline-section {
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    background: var(--bg);
+    margin-bottom: 8px;
+}
+
+/* ── Pipeline view ─────────────────────────────────────── */
+
+.pipeline-section {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+}
+
+.pipeline-list {
+    margin: 8px 0;
+    padding: 0 12px;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.pipeline-list li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.pipeline-order {
+    flex: 0 0 22px;
+    height: 22px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    background: var(--panel-header);
+    font-size: 11px;
+    color: var(--muted);
+}
+
+.condition-groups {
+    padding: 8px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.condition-group {
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    background: var(--bg);
+    padding: 8px 12px;
+}
+
+.condition-group-type {
+    margin-bottom: 6px;
+    color: var(--running);
+}
+
+.condition-group ul {
+    margin: 0;
+    padding-left: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+/* ── Duration chart ────────────────────────────────────── */
+
+.task-chart {
+    flex: 0 0 auto;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+}
+
+.chart-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 4px;
+}
+
+.chart-title {
+    color: var(--muted);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+
+.chart-rate {
+    font-family: "Cascadia Mono", Consolas, monospace;
+    font-size: 11px;
+}
+
+.sparkline {
+    display: block;
+    width: 100%;
+    height: 30px;
+}
+
+/* ── Sorted table headers ──────────────────────────────── */
+
+th[data-sort] {
+    cursor: pointer;
+}
+
+th[data-sort]:hover {
+    color: var(--text);
+}
+
+th.sorted::after {
+    content: " ▼";
+    font-size: 9px;
+}
+
+th.sorted.asc::after {
+    content: " ▲";
+}
+
+/* ── Journal inline header ─────────────────────────────── */
+
+.journal-inline-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 4px 12px;
+    border-bottom: 1px solid var(--border);
+}
+
+.journal-inline-title {
+    color: var(--muted);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+
+.journal-filter {
+    padding: 2px 10px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 11px;
+    cursor: pointer;
+}
+
+.journal-filter.active {
+    background: var(--selected);
+    border-color: var(--accent);
+    color: var(--text);
+}
+
+/* ── Journal stack traces ──────────────────────────────── */
+
+.trace-details {
+    margin-top: 4px;
+}
+
+.trace-details summary {
+    cursor: pointer;
+    color: var(--muted);
+    font-size: 11px;
+    user-select: none;
+}
+
+.trace-details summary:hover {
+    color: var(--text);
+}
+
+.trace-pre {
+    margin: 4px 0 0;
+    padding: 8px;
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    background: rgba(0, 0, 0, 0.25);
+    color: var(--error);
+    font-size: 11px;
+    white-space: pre;
+    overflow: auto;
+    max-height: 260px;
+}
+
+/* ── Execute dialog parameter hint ─────────────────────── */
+
+.execute-parameters {
+    margin: 0;
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    background: var(--bg);
+    color: var(--muted);
+    font-size: 12px;
+}
+
+/* ── Responsive ────────────────────────────────────────── */
+
+@media (max-width: 900px) {
+    .content {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .splitter {
+        display: none;
+    }
+
+    #jobs-pane {
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+        max-height: 40vh;
+    }
 }
 
 /* ── Execute dialog ────────────────────────────────────── */
