@@ -32,15 +32,12 @@ public sealed class DashboardJobDto
     /// <summary>Gets the number of currently queued executions of the job.</summary>
     public int PendingTasks { get; init; }
 
-    /// <summary>Gets the number of failed executions of the job that are still cached.</summary>
-    public int FailedTasks { get; init; }
-
     /// <summary>Gets the target-method parameters that must be supplied as execution arguments.</summary>
     public IReadOnlyList<DashboardJobParameterDto> Parameters { get; init; } = Array.Empty<DashboardJobParameterDto>();
 
     /// <summary>Creates a DTO from a registered job.</summary>
     /// <param name="job">The registered job.</param>
-    /// <param name="recordedTasks">The recorded job tasks of the job, used to count running, queued, and failed executions.</param>
+    /// <param name="recordedTasks">The recorded job tasks of the job, used to count running and queued executions.</param>
     public static DashboardJobDto FromJob(IJob job, IReadOnlyCollection<IJobTask> recordedTasks)
     {
         ArgumentNullException.ThrowIfNull(job);
@@ -54,7 +51,6 @@ public sealed class DashboardJobDto
             TargetMethod = job.TargetMethod.Name,
             RunningTasks = recordedTasks.Count(task => task.Status.Status == JobTaskStatusEnum.Running),
             PendingTasks = recordedTasks.Count(task => task.Status.Status == JobTaskStatusEnum.Pending),
-            FailedTasks = recordedTasks.Count(task => task.Status.Status == JobTaskStatusEnum.Failed),
             Parameters = job.TargetMethod.GetParameters()
                 .Where(parameter => parameter.Name is not null && !IsSuppliedByFramework(parameter))
                 .Select(parameter => new DashboardJobParameterDto(parameter.Name!, parameter.ParameterType.Name))
