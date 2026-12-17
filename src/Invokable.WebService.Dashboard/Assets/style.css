@@ -358,3 +358,21 @@ tr.task-row.selected {
 .statusbar .spacer {
     flex: 1 1 auto;
 }
+
+.connection {
+    font-family: "Cascadia Mono", Consolas, monospace;
+    font-size: 11px;
+    opacity: 0.9;
+}
+
+.connection-live {
+    color: #c8f0d8;
+}
+
+.connection-live::before {
+    content: "● ";
+}
+
+.connection-reconnecting {
+    color: #ffe08a;
+}

@@ -132,6 +132,98 @@ public class DashboardIntegrationTests
         Assert.That(data.StatusCode, Is.EqualTo(HttpStatusCode.OK));
     }
 
+    [Test]
+    public async Task Dashboard_streams_job_events_over_sse()
+    {
+        var port = GetFreePort();
+        var hostBuilder = Host.CreateApplicationBuilder();
+        hostBuilder.Services.AddInvokable(configure =>
+        {
+            configure.ConfigureJobs(TestJobs.Register);
+            configure.AddWebService(port, webService =>
+            {
+                webService.AddRestAPI();
+                webService.AddDashboard();
+            });
+        });
+
+        using var host = hostBuilder.Build();
+        host.Start();
+        using var httpClient = new HttpClient { BaseAddress = new Uri($"http://localhost:{port}"), Timeout = Timeout.InfiniteTimeSpan };
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+
+        using var stream = await httpClient.GetStreamAsync("/api/dashboard/events", cancellation.Token);
+        using var reader = new StreamReader(stream);
+
+        var execute = await httpClient.PostAsJsonAsync("/api/jobs/echo/execute", new { arguments = new { message = "hello" } }, cancellation.Token);
+        Assert.That(execute.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+
+        string? eventName = null;
+        string? payload = null;
+        while (true)
+        {
+            var line = await reader.ReadLineAsync(cancellation.Token);
+            if (line is null)
+            {
+                break;
+            }
+
+            if (line.StartsWith("event: ", StringComparison.Ordinal))
+            {
+                eventName = line["event: ".Length..];
+                payload = null;
+            }
+            else if (line.StartsWith("data: ", StringComparison.Ordinal))
+            {
+                payload = line["data: ".Length..];
+            }
+            else if (line.Length == 0 && payload is not null && (payload.Contains("Started") || payload.Contains("Completed")))
+            {
+                break;
+            }
+        }
+
+        Assert.That(eventName, Is.EqualTo("job"));
+        Assert.That(payload, Is.Not.Null);
+        Assert.That(payload, Does.Contain("echo"));
+    }
+
+    [Test]
+    public async Task Dashboard_requires_authentication_for_the_event_stream()
+    {
+        var port = GetFreePort();
+        var hostBuilder = Host.CreateApplicationBuilder();
+        hostBuilder.Services.AddInvokable(configure =>
+        {
+            configure.ConfigureJobs(TestJobs.Register);
+            configure.AddWebService(port, webService => webService.AddDashboard(dashboard =>
+            {
+                dashboard.Options.Path = "/status";
+                dashboard.UseBasicAuthentication(options =>
+                {
+                    options.Realm = "Invokable";
+                    options.Validator = new TestCredentialValidator();
+                });
+            }));
+        });
+
+        using var host = hostBuilder.Build();
+        host.Start();
+        using var httpClient = new HttpClient { BaseAddress = new Uri($"http://localhost:{port}") };
+
+        var unauthenticated = await httpClient.GetAsync("/api/dashboard/events");
+        Assert.That(unauthenticated.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+
+        httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Basic",
+            Convert.ToBase64String(Encoding.UTF8.GetBytes("user:password")));
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/dashboard/events");
+        using var authenticated = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
+        Assert.That(authenticated.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(authenticated.Content.Headers.ContentType?.MediaType, Is.EqualTo("text/event-stream"));
+    }
+
     private static WebHostFixture CreateWebHost()
     {
         var port = GetFreePort();

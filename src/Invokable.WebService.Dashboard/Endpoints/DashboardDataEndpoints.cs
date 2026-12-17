@@ -1,6 +1,7 @@
 using Invokable.Service;
 using Invokable.WebService;
 using Invokable.WebService.Authentication;
+using Invokable.WebService.Dashboard.Events;
 using Invokable.WebService.Dashboard.Models;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -8,6 +9,8 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using System;
 using System.Linq;
+using System.Threading;
+using System.Threading.Channels;
 using System.Threading.Tasks;
 
 namespace Invokable.WebService.Dashboard.Endpoints;
@@ -42,6 +45,7 @@ internal static class DashboardDataEndpoints
             var jobId = context.Request.RouteValues["jobId"] as string ?? string.Empty;
             var jobService = context.RequestServices.GetRequiredService<IJobService>();
             var jobTaskService = context.RequestServices.GetRequiredService<IJobTaskService>();
+            var journalService = context.RequestServices.GetRequiredService<IJobTaskJournalService>();
 
             var job = jobService.Find(jobId);
             if (job is null)
@@ -55,7 +59,7 @@ internal static class DashboardDataEndpoints
                 .ReadTasks(job)
                 .OrderByDescending(task => task.SignalDate)
                 .Take(limit)
-                .Select(DashboardJobTaskDto.FromJobTask)
+                .Select(task => DashboardJobTaskDto.FromJobTask(task, journalService.ReadEntries(task.JobTaskId)))
                 .ToArray();
 
             await context.Response.WriteAsJsonAsync(jobTasks, WebServiceJsonOptions.SerializerOptions, context.RequestAborted);
@@ -65,6 +69,56 @@ internal static class DashboardDataEndpoints
         {
             jobs.RequireAuthorization(authorizationPolicy);
             tasks.RequireAuthorization(authorizationPolicy);
+        }
+
+        var events = endpoints.MapGet("/api/dashboard/events", async context =>
+        {
+            var eventService = context.RequestServices.GetRequiredService<DashboardEventService>();
+            var subscriber = Channel.CreateUnbounded<string>(new UnboundedChannelOptions { SingleReader = true });
+            using var subscription = eventService.Subscribe(subscriber);
+
+            context.Response.Headers.ContentType = "text/event-stream";
+            context.Response.Headers.CacheControl = "no-cache";
+            await context.Response.Body.FlushAsync(context.RequestAborted);
+
+            using var keepAlive = new PeriodicTimer(TimeSpan.FromSeconds(15));
+            try
+            {
+                while (true)
+                {
+                    var readTask = subscriber.Reader.WaitToReadAsync(context.RequestAborted).AsTask();
+                    var keepAliveTask = keepAlive.WaitForNextTickAsync(context.RequestAborted).AsTask();
+                    var completed = await Task.WhenAny(readTask, keepAliveTask);
+
+                    if (completed == readTask)
+                    {
+                        if (!await readTask)
+                        {
+                            break;
+                        }
+
+                        while (subscriber.Reader.TryRead(out var frame))
+                        {
+                            await context.Response.WriteAsync(frame, context.RequestAborted);
+                        }
+                    }
+                    else
+                    {
+                        await context.Response.WriteAsync(": keep-alive\n\n", context.RequestAborted);
+                    }
+
+                    await context.Response.Body.FlushAsync(context.RequestAborted);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // The client disconnected; the subscription cleanup runs when the request delegate returns.
+            }
+        });
+
+        if (authorizationPolicy is not null)
+        {
+            events.RequireAuthorization(authorizationPolicy);
         }
     }
 

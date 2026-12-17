@@ -13,12 +13,15 @@ namespace Invokable.WebService.RestAPI.Controllers;
 public sealed class JournalController : ControllerBase
 {
     private readonly IJobTaskService jobTaskService;
+    private readonly IJobTaskJournalService journalService;
 
     /// <summary>Creates the controller.</summary>
     /// <param name="jobTaskService">The job task service of the host application.</param>
-    public JournalController(IJobTaskService jobTaskService)
+    /// <param name="journalService">The journal service owning the journal of every job task.</param>
+    public JournalController(IJobTaskService jobTaskService, IJobTaskJournalService journalService)
     {
         this.jobTaskService = jobTaskService ?? throw new ArgumentNullException(nameof(jobTaskService));
+        this.journalService = journalService ?? throw new ArgumentNullException(nameof(journalService));
     }
 
     /// <summary>Reads all journal entries of a job task in recording order.</summary>
@@ -33,7 +36,7 @@ public sealed class JournalController : ControllerBase
             return NotFound();
         }
 
-        var entries = jobTask.Journal.Select(JobTaskJournalEntryDto.FromEntry).ToArray();
+        var entries = journalService.ReadEntries(jobTaskId).Select(JobTaskJournalEntryDto.FromEntry).ToArray();
 
         return Ok(entries);
     }

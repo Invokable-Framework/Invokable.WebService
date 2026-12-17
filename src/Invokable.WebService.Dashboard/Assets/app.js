@@ -10,6 +10,12 @@
 
     var healthPath = document.body.getAttribute('data-health-path') || '/health';
 
+    var lastJobsHtml = null;
+    var lastTasksHtml = null;
+    var lastJournalHtml = null;
+    var refreshScheduled = false;
+    var eventSource = null;
+
     var elements = {
         healthBadge: document.getElementById('health'),
         errorBox: document.getElementById('error'),
@@ -24,6 +30,7 @@
         journalRows: document.getElementById('journal-rows'),
         statusJobs: document.getElementById('status-jobs'),
         statusRuns: document.getElementById('status-runs'),
+        statusConnection: document.getElementById('status-connection'),
         statusRefresh: document.getElementById('status-refresh')
     };
 
@@ -126,6 +133,10 @@
                 + '<div class="job-counts">' + counts + '</div>'
                 + '</div>';
         });
+        if (html === lastJobsHtml) {
+            return;
+        }
+        lastJobsHtml = html;
         elements.jobList.innerHTML = html;
     }
 
@@ -156,6 +167,10 @@
                 + '<td class="mono">' + esc(formatDuration(task.totalDuration || task.executionDuration)) + '</td>'
                 + '</tr>';
         });
+        if (html === lastTasksHtml) {
+            return;
+        }
+        lastTasksHtml = html;
         elements.taskRows.innerHTML = html;
     }
 
@@ -185,6 +200,10 @@
                 + '<td>' + esc(entry.message) + '</td>'
                 + '</tr>';
         });
+        if (html === lastJournalHtml) {
+            return;
+        }
+        lastJournalHtml = html;
         elements.journalRows.innerHTML = html;
     }
 
@@ -248,6 +267,46 @@
         renderJournal();
     });
 
+    function setConnectionState(state) {
+        if (!elements.statusConnection) {
+            return;
+        }
+        elements.statusConnection.textContent = state === 'live' ? 'live' : 'reconnecting…';
+        elements.statusConnection.className = 'connection ' + (state === 'live' ? 'connection-live' : 'connection-reconnecting');
+    }
+
+    function scheduleRefresh() {
+        if (refreshScheduled) {
+            return;
+        }
+        refreshScheduled = true;
+        setTimeout(function () {
+            refreshScheduled = false;
+            refresh();
+        }, 50);
+    }
+
+    function connectEvents() {
+        eventSource = new EventSource('/api/dashboard/events');
+        eventSource.addEventListener('job', function () {
+            scheduleRefresh();
+        });
+        eventSource.addEventListener('journal', function (event) {
+            var payload = JSON.parse(event.data);
+            var task = findSelectedTask();
+            if (task && task.jobTaskId === payload.jobTaskId) {
+                (task.journal = task.journal || []).push(payload);
+                renderJournal();
+            }
+        });
+        eventSource.onopen = function () {
+            setConnectionState('live');
+        };
+        eventSource.onerror = function () {
+            setConnectionState('reconnecting');
+        };
+    }
+
     refresh();
-    setInterval(refresh, 2000);
+    connectEvents();
 })();

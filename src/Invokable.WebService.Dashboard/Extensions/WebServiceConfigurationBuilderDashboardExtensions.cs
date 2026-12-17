@@ -1,10 +1,13 @@
+using Invokable.Observability;
 using Invokable.WebService.Authentication;
 using Invokable.WebService.Configuration;
 using Invokable.WebService.Dashboard;
 using Invokable.WebService.Dashboard.Endpoints;
+using Invokable.WebService.Dashboard.Events;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 using System;
 using System.IO;
 using System.Reflection;
@@ -37,6 +40,14 @@ public static class WebServiceConfigurationBuilderDashboardExtensions
 
         var dashboard = new DashboardConfigurationBuilder(builder, new DashboardOptions());
         configure?.Invoke(dashboard);
+
+        builder.AddServices(services =>
+        {
+            services.AddSingleton<DashboardEventService>();
+            services.AddSingleton<DashboardEventFanOutHandler>();
+            services.AddSingleton<IInvokableEventHandler<JobExecutionEvent>>(serviceProvider => serviceProvider.GetRequiredService<DashboardEventFanOutHandler>());
+            services.AddSingleton<IInvokableEventHandler<JobTaskJournalEvent>>(serviceProvider => serviceProvider.GetRequiredService<DashboardEventFanOutHandler>());
+        });
 
         var healthEndpointPath = string.IsNullOrWhiteSpace(builder.HealthEndpointPath) ? "/health" : builder.HealthEndpointPath;
         var requireAuthorization = dashboard.AuthenticationConfigured;

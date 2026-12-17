@@ -14,12 +14,15 @@ namespace Invokable.WebService.RestAPI.Controllers;
 public sealed class TasksController : ControllerBase
 {
     private readonly IJobTaskService jobTaskService;
+    private readonly IJobTaskJournalService journalService;
 
     /// <summary>Creates the controller.</summary>
     /// <param name="jobTaskService">The job task service of the host application.</param>
-    public TasksController(IJobTaskService jobTaskService)
+    /// <param name="journalService">The journal service owning the journal of every job task.</param>
+    public TasksController(IJobTaskService jobTaskService, IJobTaskJournalService journalService)
     {
         this.jobTaskService = jobTaskService ?? throw new ArgumentNullException(nameof(jobTaskService));
+        this.journalService = journalService ?? throw new ArgumentNullException(nameof(journalService));
     }
 
     /// <summary>Reads a recorded job task by its identifier.</summary>
@@ -34,7 +37,7 @@ public sealed class TasksController : ControllerBase
             return NotFound();
         }
 
-        return Ok(JobTaskDto.FromJobTask(jobTask));
+        return Ok(JobTaskDto.FromJobTask(jobTask, journalService.ReadEntries(jobTaskId)));
     }
 
     /// <summary>Cancels a pending or running job task and waits until it finished.</summary>
@@ -52,11 +55,11 @@ public sealed class TasksController : ControllerBase
 
         if (!jobTaskService.Cancel(jobTask))
         {
-            return Conflict(JobTaskDto.FromJobTask(jobTask));
+            return Conflict(JobTaskDto.FromJobTask(jobTask, journalService.ReadEntries(jobTaskId)));
         }
 
         var cancelledTask = await jobTaskService.CancelWait(jobTask, cancellationToken);
 
-        return Ok(JobTaskDto.FromJobTask(cancelledTask));
+        return Ok(JobTaskDto.FromJobTask(cancelledTask, journalService.ReadEntries(jobTaskId)));
     }
 }

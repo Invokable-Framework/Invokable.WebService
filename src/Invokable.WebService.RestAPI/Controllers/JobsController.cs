@@ -18,14 +18,17 @@ public sealed class JobsController : ControllerBase
 {
     private readonly IJobService jobService;
     private readonly IJobTaskService jobTaskService;
+    private readonly IJobTaskJournalService journalService;
 
     /// <summary>Creates the controller.</summary>
     /// <param name="jobService">The job service of the host application.</param>
     /// <param name="jobTaskService">The job task service of the host application.</param>
-    public JobsController(IJobService jobService, IJobTaskService jobTaskService)
+    /// <param name="journalService">The journal service owning the journal of every job task.</param>
+    public JobsController(IJobService jobService, IJobTaskService jobTaskService, IJobTaskJournalService journalService)
     {
         this.jobService = jobService ?? throw new ArgumentNullException(nameof(jobService));
         this.jobTaskService = jobTaskService ?? throw new ArgumentNullException(nameof(jobTaskService));
+        this.journalService = journalService ?? throw new ArgumentNullException(nameof(journalService));
     }
 
     /// <summary>Reads all registered jobs.</summary>
@@ -70,7 +73,7 @@ public sealed class JobsController : ControllerBase
             .ReadTasks(job)
             .OrderByDescending(task => task.SignalDate)
             .Take(limit < 1 ? 1 : limit)
-            .Select(JobTaskDto.FromJobTask)
+            .Select(task => JobTaskDto.FromJobTask(task, journalService.ReadEntries(task.JobTaskId)))
             .ToArray();
 
         return Ok(jobTasks);
@@ -98,13 +101,13 @@ public sealed class JobsController : ControllerBase
             // Fire-and-forget: the execution is decoupled from the HTTP request lifetime.
             var acceptedTask = await jobService.ExecuteAsync(job, CancellationToken.None, arguments);
 
-            return Accepted(JobTaskDto.FromJobTask(acceptedTask));
+            return Accepted(JobTaskDto.FromJobTask(acceptedTask, journalService.ReadEntries(acceptedTask.JobTaskId)));
         }
 
         var jobTask = jobService.Execute(job, arguments);
 
         return jobTask.Status.Status == JobTaskStatusEnum.Failed
-            ? StatusCode(StatusCodes.Status500InternalServerError, JobTaskDto.FromJobTask(jobTask))
-            : Ok(JobTaskDto.FromJobTask(jobTask));
+            ? StatusCode(StatusCodes.Status500InternalServerError, JobTaskDto.FromJobTask(jobTask, journalService.ReadEntries(jobTask.JobTaskId)))
+            : Ok(JobTaskDto.FromJobTask(jobTask, journalService.ReadEntries(jobTask.JobTaskId)));
     }
 }

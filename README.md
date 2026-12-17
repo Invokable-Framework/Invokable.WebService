@@ -112,6 +112,7 @@ The application now serves:
 | `GET /app.js`, `GET /style.css` | Dashboard | The assets of the dashboard, served below the UI path. |
 | `GET /api/dashboard/jobs` | Dashboard | The jobs of the dashboard, including running and queued counts. The dashboard data endpoints always live below the fixed prefix `/api/dashboard`, independent of the UI path. |
 | `GET /api/dashboard/jobs/{jobId}/tasks?limit=10` | Dashboard | The recorded job tasks of a job, newest first. |
+| `GET /api/dashboard/events` | Dashboard | Server-sent events: `job` signals for every lifecycle change and `journal` events that carry each recorded entry, so the dashboard updates live. |
 
 ### Executing a job through the REST API
 
@@ -148,6 +149,8 @@ webService.AddDashboard(dashboard =>
     dashboard.Title = "My Jobs";
 });
 ```
+
+The dashboard updates live: it subscribes to `GET /api/dashboard/events` (server-sent events) instead of polling. Every lifecycle change of a job task arrives as a `job` event, and every journal entry of the selected task arrives as a `journal` event with its full content — the journal of a running task streams like `tail -f`. The status bar shows the connection state and the browser reconnects automatically.
 
 Features add themselves exactly once: `AddRestAPI()`, `AddDashboard()`, and custom feature packages can be combined in any order without duplicate registrations. Custom endpoints can be mapped directly on the same builder:
 

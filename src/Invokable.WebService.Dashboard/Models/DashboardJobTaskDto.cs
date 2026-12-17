@@ -65,9 +65,11 @@ public sealed class DashboardJobTaskDto
 
     /// <summary>Creates a DTO from a job task.</summary>
     /// <param name="jobTask">The job task.</param>
-    public static DashboardJobTaskDto FromJobTask(IJobTask jobTask)
+    /// <param name="journal">The journal entries of the job task, read from the journal service.</param>
+    public static DashboardJobTaskDto FromJobTask(IJobTask jobTask, IReadOnlyList<JobTaskJournalEntry> journal)
     {
         ArgumentNullException.ThrowIfNull(jobTask);
+        ArgumentNullException.ThrowIfNull(journal);
 
         return new DashboardJobTaskDto
         {
@@ -79,7 +81,7 @@ public sealed class DashboardJobTaskDto
             ExecutionDuration = jobTask.ExecutionDuration,
             TotalDuration = jobTask.TotalDuration,
             State = jobTask.State,
-            Journal = jobTask.Journal.Select(DashboardJournalEntryDto.FromEntry).ToArray()
+            Journal = journal.Select(DashboardJournalEntryDto.FromEntry).ToArray()
         };
     }
 }
