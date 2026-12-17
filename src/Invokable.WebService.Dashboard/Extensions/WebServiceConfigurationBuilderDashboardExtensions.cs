@@ -85,6 +85,7 @@ public static class WebServiceConfigurationBuilderDashboardExtensions
             .Replace("{{base}}", basePath + "/")
             .Replace("{{healthPath}}", healthEndpointPath);
 
+        context.Response.Headers.CacheControl = "no-cache";
         context.Response.ContentType = "text/html; charset=utf-8";
         await context.Response.WriteAsync(html, context.RequestAborted);
     }
@@ -98,6 +99,7 @@ public static class WebServiceConfigurationBuilderDashboardExtensions
             return;
         }
 
+        context.Response.Headers.CacheControl = "no-cache";
         context.Response.ContentType = contentType;
         await stream.CopyToAsync(context.Response.Body, context.RequestAborted);
     }

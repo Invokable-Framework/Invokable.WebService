@@ -60,6 +60,12 @@ public sealed class DashboardJobTaskDto
     /// <summary>Gets the state of the running execution, if the target method set one.</summary>
     public string? State { get; init; }
 
+    /// <summary>Gets the status message of the execution, for example the failure reason.</summary>
+    public string Message { get; init; } = string.Empty;
+
+    /// <summary>Gets the value returned by the target method, if it returned a value.</summary>
+    public object? Result { get; init; }
+
     /// <summary>Gets the journal of the execution.</summary>
     public IReadOnlyList<DashboardJournalEntryDto> Journal { get; init; } = Array.Empty<DashboardJournalEntryDto>();
 
@@ -81,6 +87,8 @@ public sealed class DashboardJobTaskDto
             ExecutionDuration = jobTask.ExecutionDuration,
             TotalDuration = jobTask.TotalDuration,
             State = jobTask.State,
+            Message = jobTask.Status.Message,
+            Result = jobTask.Result,
             Journal = journal.Select(DashboardJournalEntryDto.FromEntry).ToArray()
         };
     }

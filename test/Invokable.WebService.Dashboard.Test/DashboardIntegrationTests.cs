@@ -224,6 +224,161 @@ public class DashboardIntegrationTests
         Assert.That(authenticated.Content.Headers.ContentType?.MediaType, Is.EqualTo("text/event-stream"));
     }
 
+    [Test]
+    public async Task Execute_starts_an_execution_and_returns_the_task()
+    {
+        var port = GetFreePort();
+        var hostBuilder = Host.CreateApplicationBuilder();
+        hostBuilder.Services.AddInvokable(configure =>
+        {
+            configure.ConfigureJobs(TestJobs.Register);
+            configure.AddWebService(port, webService => webService.AddDashboard());
+        });
+
+        using var host = hostBuilder.Build();
+        host.Start();
+        using var httpClient = new HttpClient { BaseAddress = new Uri($"http://localhost:{port}") };
+
+        var execute = await httpClient.PostAsJsonAsync("/api/dashboard/jobs/echo/execute", new { arguments = new { message = "hello" } });
+        Assert.That(execute.StatusCode, Is.EqualTo(HttpStatusCode.Accepted));
+        var accepted = await execute.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.That(accepted.GetProperty("jobTaskId").GetString(), Is.Not.Null);
+
+        var completed = await WaitForTaskStatusAsync(httpClient, "echo", "Completed");
+        Assert.That(completed.GetProperty("result").GetString(), Is.EqualTo("hello"));
+    }
+
+    [Test]
+    public async Task Execute_without_a_body_starts_the_job()
+    {
+        var port = GetFreePort();
+        var hostBuilder = Host.CreateApplicationBuilder();
+        hostBuilder.Services.AddInvokable(configure =>
+        {
+            configure.ConfigureJobs(TestJobs.Register);
+            configure.AddWebService(port, webService => webService.AddDashboard());
+        });
+
+        using var host = hostBuilder.Build();
+        host.Start();
+        using var httpClient = new HttpClient { BaseAddress = new Uri($"http://localhost:{port}") };
+
+        var execute = await httpClient.PostAsync("/api/dashboard/jobs/noop/execute", content: null);
+        Assert.That(execute.StatusCode, Is.EqualTo(HttpStatusCode.Accepted));
+
+        await WaitForTaskStatusAsync(httpClient, "noop", "Completed");
+    }
+
+    [Test]
+    public async Task Execute_of_an_unknown_job_returns_404()
+    {
+        var port = GetFreePort();
+        var hostBuilder = Host.CreateApplicationBuilder();
+        hostBuilder.Services.AddInvokable(configure =>
+        {
+            configure.ConfigureJobs(TestJobs.Register);
+            configure.AddWebService(port, webService => webService.AddDashboard());
+        });
+
+        using var host = hostBuilder.Build();
+        host.Start();
+        using var httpClient = new HttpClient { BaseAddress = new Uri($"http://localhost:{port}") };
+
+        var execute = await httpClient.PostAsJsonAsync("/api/dashboard/jobs/missing/execute", new { });
+        Assert.That(execute.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+    }
+
+    [Test]
+    public async Task Cancel_stops_a_running_task()
+    {
+        var port = GetFreePort();
+        var hostBuilder = Host.CreateApplicationBuilder();
+        hostBuilder.Services.AddInvokable(configure =>
+        {
+            configure.ConfigureJobs(TestJobs.Register);
+            configure.AddWebService(port, webService => webService.AddDashboard());
+        });
+
+        using var host = hostBuilder.Build();
+        host.Start();
+        using var httpClient = new HttpClient { BaseAddress = new Uri($"http://localhost:{port}") };
+
+        var execute = await httpClient.PostAsJsonAsync("/api/dashboard/jobs/wait-forever/execute", new { });
+        Assert.That(execute.StatusCode, Is.EqualTo(HttpStatusCode.Accepted));
+        var accepted = await execute.Content.ReadFromJsonAsync<JsonElement>();
+        var jobTaskId = accepted.GetProperty("jobTaskId").GetString()!;
+
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        var running = false;
+        while (DateTime.UtcNow < deadline && !running)
+        {
+            var current = await httpClient.GetAsync("/api/dashboard/jobs/wait-forever/tasks?limit=25");
+            var tasks = await current.Content.ReadFromJsonAsync<JsonElement>();
+            foreach (var item in tasks.EnumerateArray())
+            {
+                if (item.GetProperty("jobTaskId").GetString() == jobTaskId && item.GetProperty("status").GetString() == "Running")
+                {
+                    running = true;
+                    break;
+                }
+            }
+
+            if (!running)
+            {
+                await Task.Delay(100);
+            }
+        }
+
+        Assert.That(running, Is.True, "The execution did not reach the Running status.");
+
+        var cancel = await httpClient.PostAsync($"/api/dashboard/tasks/{jobTaskId}/cancel", content: null);
+        Assert.That(cancel.StatusCode, Is.EqualTo(HttpStatusCode.Accepted));
+
+        await WaitForTaskStatusAsync(httpClient, "wait-forever", "Cancelled");
+    }
+
+    [Test]
+    public async Task Execute_with_invalid_argument_names_returns_400()
+    {
+        var port = GetFreePort();
+        var hostBuilder = Host.CreateApplicationBuilder();
+        hostBuilder.Services.AddInvokable(configure =>
+        {
+            configure.ConfigureJobs(TestJobs.Register);
+            configure.AddWebService(port, webService => webService.AddDashboard());
+        });
+
+        using var host = hostBuilder.Build();
+        host.Start();
+        using var httpClient = new HttpClient { BaseAddress = new Uri($"http://localhost:{port}") };
+
+        var execute = await httpClient.PostAsJsonAsync("/api/dashboard/jobs/echo/execute", new { arguments = new { nonsense = "x" } });
+        Assert.That(execute.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+    }
+
+    private static async Task<JsonElement> WaitForTaskStatusAsync(HttpClient httpClient, string jobId, string status, int timeoutSeconds = 10)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(timeoutSeconds);
+        while (DateTime.UtcNow < deadline)
+        {
+            var response = await httpClient.GetAsync($"/api/dashboard/jobs/{jobId}/tasks?limit=25");
+            response.EnsureSuccessStatusCode();
+            var tasks = await response.Content.ReadFromJsonAsync<JsonElement>();
+            foreach (var task in tasks.EnumerateArray())
+            {
+                if (task.GetProperty("status").GetString() == status)
+                {
+                    return task;
+                }
+            }
+
+            await Task.Delay(100);
+        }
+
+        Assert.Fail($"No job task of job '{jobId}' reached status '{status}' within {timeoutSeconds} seconds.");
+        return default;
+    }
+
     private static WebHostFixture CreateWebHost()
     {
         var port = GetFreePort();
@@ -352,6 +507,8 @@ public class DashboardIntegrationTests
         {
             jobs.Add((Func<string, string>)(message => message)).Id("echo");
             jobs.Add((Func<int, int, int>)((left, right) => left + right)).Id("add");
+            jobs.Add((Action)(() => { })).Id("noop");
+            jobs.Add((Func<CancellationToken, Task>)(async cancellationToken => await Task.Delay(Timeout.Infinite, cancellationToken))).Id("wait-forever");
         }
     }
 

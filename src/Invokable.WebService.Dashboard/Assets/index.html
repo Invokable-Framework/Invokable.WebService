@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{title}}</title>
     <base href="{{base}}">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%232d2d30'/%3E%3Cpath d='M5 3.5l7 4.5-7 4.5z' fill='%23007acc'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="style.css">
 </head>
 <body data-health-path="{{healthPath}}">
@@ -16,12 +17,22 @@
         <section class="pane" id="jobs-pane">
             <div class="pane-header">Jobs</div>
             <p id="error" class="error hidden"></p>
+            <p id="jobs-empty" class="empty hidden">No jobs registered.</p>
             <div id="job-list" class="job-list"></div>
         </section>
+        <div id="splitter" class="splitter" title="Drag to resize"></div>
         <section class="pane" id="detail-pane">
             <div class="pane-header" id="tasks-title">Job Tasks</div>
+            <div id="task-filters" class="task-filters hidden">
+                <button type="button" class="filter-chip selected" data-filter="All">All</button>
+                <button type="button" class="filter-chip" data-filter="Running">Running</button>
+                <button type="button" class="filter-chip" data-filter="Pending">Pending</button>
+                <button type="button" class="filter-chip" data-filter="Completed">Completed</button>
+                <button type="button" class="filter-chip" data-filter="Failed">Failed</button>
+            </div>
             <div id="detail-placeholder" class="empty">Select a job on the left to view its job tasks.</div>
             <div id="tasks-content" class="hidden">
+                <div id="tasks-empty" class="empty hidden">No executions recorded.</div>
                 <table class="data-table" id="task-table">
                     <thead>
                         <tr>
@@ -32,23 +43,10 @@
                             <th>Start</th>
                             <th>End</th>
                             <th>Duration</th>
+                            <th class="actions-col"></th>
                         </tr>
                     </thead>
                     <tbody id="task-rows"></tbody>
-                </table>
-            </div>
-            <div id="journal-section" class="hidden">
-                <div class="pane-header">Journal</div>
-                <div id="journal-empty" class="empty">No journal entries recorded for the selected job task.</div>
-                <table class="data-table hidden" id="journal-table">
-                    <thead>
-                        <tr>
-                            <th>Timestamp</th>
-                            <th>Level</th>
-                            <th>Message</th>
-                        </tr>
-                    </thead>
-                    <tbody id="journal-rows"></tbody>
                 </table>
             </div>
         </section>
@@ -60,6 +58,18 @@
         <span class="spacer"></span>
         <span id="status-refresh"></span>
     </footer>
+    <dialog id="execute-dialog">
+        <form method="dialog" class="execute-form">
+            <div class="execute-title">Execute job <span id="execute-job-id" class="mono"></span></div>
+            <label class="execute-label" for="execute-arguments">Arguments (JSON object, optional)</label>
+            <textarea id="execute-arguments" class="execute-arguments mono" rows="5" placeholder='{"message": "hello"}' spellcheck="false"></textarea>
+            <p id="execute-error" class="execute-error hidden"></p>
+            <div class="execute-actions">
+                <button type="button" id="execute-cancel" class="dialog-button">Cancel</button>
+                <button type="button" id="execute-run" class="dialog-button primary">Run</button>
+            </div>
+        </form>
+    </dialog>
     <script src="app.js"></script>
 </body>
 </html>

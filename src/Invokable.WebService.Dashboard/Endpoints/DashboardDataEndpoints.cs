@@ -65,10 +65,80 @@ internal static class DashboardDataEndpoints
             await context.Response.WriteAsJsonAsync(jobTasks, WebServiceJsonOptions.SerializerOptions, context.RequestAborted);
         });
 
+        var execute = endpoints.MapPost("/api/dashboard/jobs/{jobId}/execute", async context =>
+        {
+            var jobId = context.Request.RouteValues["jobId"] as string ?? string.Empty;
+            var jobService = context.RequestServices.GetRequiredService<IJobService>();
+            var journalService = context.RequestServices.GetRequiredService<IJobTaskJournalService>();
+
+            var job = jobService.Find(jobId);
+            if (job is null)
+            {
+                context.Response.StatusCode = StatusCodes.Status404NotFound;
+                return;
+            }
+
+            DashboardExecuteRequest? request = null;
+            if (context.Request.ContentType is not null)
+            {
+                try
+                {
+                    request = await context.Request.ReadFromJsonAsync<DashboardExecuteRequest>(WebServiceJsonOptions.SerializerOptions, context.RequestAborted);
+                }
+                catch (System.Text.Json.JsonException)
+                {
+                    // An unreadable body provides no arguments.
+                }
+            }
+
+            var arguments = JsonArgumentConverter.ToArguments(request?.Arguments);
+
+            IJobTask jobTask;
+            try
+            {
+                jobTask = await jobService.ExecuteAsync(job, CancellationToken.None, arguments);
+            }
+            catch (Invokable.Exceptions.JobArgumentMismatchException exception)
+            {
+                context.Response.StatusCode = StatusCodes.Status400BadRequest;
+                await context.Response.WriteAsJsonAsync(new { error = exception.Message }, WebServiceJsonOptions.SerializerOptions, context.RequestAborted);
+                return;
+            }
+
+            context.Response.StatusCode = StatusCodes.Status202Accepted;
+            await context.Response.WriteAsJsonAsync(DashboardJobTaskDto.FromJobTask(jobTask, journalService.ReadEntries(jobTask.JobTaskId)), WebServiceJsonOptions.SerializerOptions, context.RequestAborted);
+        });
+
+        var cancel = endpoints.MapPost("/api/dashboard/tasks/{jobTaskId:guid}/cancel", async context =>
+        {
+            var jobTaskService = context.RequestServices.GetRequiredService<IJobTaskService>();
+            var journalService = context.RequestServices.GetRequiredService<IJobTaskJournalService>();
+            var jobTaskId = Guid.TryParse(context.Request.RouteValues["jobTaskId"] as string, out var parsed) ? parsed : Guid.Empty;
+
+            var jobTask = jobTaskService.FindTask(jobTaskId);
+            if (jobTask is null)
+            {
+                context.Response.StatusCode = StatusCodes.Status404NotFound;
+                return;
+            }
+
+            if (!jobTaskService.Cancel(jobTask))
+            {
+                context.Response.StatusCode = StatusCodes.Status409Conflict;
+                await context.Response.WriteAsJsonAsync(DashboardJobTaskDto.FromJobTask(jobTask, journalService.ReadEntries(jobTaskId)), WebServiceJsonOptions.SerializerOptions, context.RequestAborted);
+                return;
+            }
+
+            context.Response.StatusCode = StatusCodes.Status202Accepted;
+            await context.Response.WriteAsJsonAsync(DashboardJobTaskDto.FromJobTask(jobTask, journalService.ReadEntries(jobTaskId)), WebServiceJsonOptions.SerializerOptions, context.RequestAborted);
+        });
+
         if (authorizationPolicy is not null)
         {
             jobs.RequireAuthorization(authorizationPolicy);
             tasks.RequireAuthorization(authorizationPolicy);
+            execute.RequireAuthorization(authorizationPolicy);
+            cancel.RequireAuthorization(authorizationPolicy);
         }
 
         var events = endpoints.MapGet("/api/dashboard/events", async context =>
@@ -81,30 +151,35 @@ internal static class DashboardDataEndpoints
             context.Response.Headers.CacheControl = "no-cache";
             await context.Response.Body.FlushAsync(context.RequestAborted);
 
-            using var keepAlive = new PeriodicTimer(TimeSpan.FromSeconds(15));
             try
             {
                 while (true)
                 {
-                    var readTask = subscriber.Reader.WaitToReadAsync(context.RequestAborted).AsTask();
-                    var keepAliveTask = keepAlive.WaitForNextTickAsync(context.RequestAborted).AsTask();
-                    var completed = await Task.WhenAny(readTask, keepAliveTask);
-
-                    if (completed == readTask)
+                    bool hasFrame;
+                    using (var keepAliveTimeout = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted))
                     {
-                        if (!await readTask)
+                        keepAliveTimeout.CancelAfter(TimeSpan.FromSeconds(15));
+                        try
                         {
-                            break;
+                            hasFrame = await subscriber.Reader.WaitToReadAsync(keepAliveTimeout.Token);
                         }
-
-                        while (subscriber.Reader.TryRead(out var frame))
+                        catch (OperationCanceledException) when (!context.RequestAborted.IsCancellationRequested)
                         {
-                            await context.Response.WriteAsync(frame, context.RequestAborted);
+                            // Keep-alive: no event arrived within the interval; a comment keeps intermediaries from closing the stream.
+                            await context.Response.WriteAsync(": keep-alive\n\n", context.RequestAborted);
+                            await context.Response.Body.FlushAsync(context.RequestAborted);
+                            continue;
                         }
                     }
-                    else
+
+                    if (!hasFrame)
                     {
-                        await context.Response.WriteAsync(": keep-alive\n\n", context.RequestAborted);
+                        break;
+                    }
+
+                    while (subscriber.Reader.TryRead(out var frame))
+                    {
+                        await context.Response.WriteAsync(frame, context.RequestAborted);
                     }
 
                     await context.Response.Body.FlushAsync(context.RequestAborted);

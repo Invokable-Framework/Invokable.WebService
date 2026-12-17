@@ -152,6 +152,8 @@ webService.AddDashboard(dashboard =>
 
 The dashboard updates live: it subscribes to `GET /api/dashboard/events` (server-sent events) instead of polling. Every lifecycle change of a job task arrives as a `job` event, and every journal entry of the selected task arrives as a `journal` event with its full content — the journal of a running task streams like `tail -f`. The status bar shows the connection state and the browser reconnects automatically.
 
+The dashboard is operational: every job carries a run button that opens a dialog for optional JSON arguments (`POST /api/dashboard/jobs/{jobId}/execute`, `202 Accepted`), and running or queued executions can be cancelled from the task table (`POST /api/dashboard/tasks/{jobTaskId}/cancel`). The task list offers status filter chips (All, Running, Pending, Completed, Failed), the selected task shows its status message and result directly, and times beyond the current day include their date.
+
 Features add themselves exactly once: `AddRestAPI()`, `AddDashboard()`, and custom feature packages can be combined in any order without duplicate registrations. Custom endpoints can be mapped directly on the same builder:
 
 ```csharp

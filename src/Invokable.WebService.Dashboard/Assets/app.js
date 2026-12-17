@@ -5,33 +5,39 @@
         jobs: [],
         selectedJobId: null,
         tasks: [],
-        selectedTaskId: null
+        selectedTaskId: null,
+        tasksFilter: 'All',
+        executeJobId: null
     };
 
     var healthPath = document.body.getAttribute('data-health-path') || '/health';
 
     var lastJobsHtml = null;
     var lastTasksHtml = null;
-    var lastJournalHtml = null;
     var refreshScheduled = false;
     var eventSource = null;
 
     var elements = {
         healthBadge: document.getElementById('health'),
         errorBox: document.getElementById('error'),
+        jobsEmpty: document.getElementById('jobs-empty'),
         jobList: document.getElementById('job-list'),
         tasksTitle: document.getElementById('tasks-title'),
+        taskFilters: document.getElementById('task-filters'),
         detailPlaceholder: document.getElementById('detail-placeholder'),
         tasksContent: document.getElementById('tasks-content'),
+        tasksEmpty: document.getElementById('tasks-empty'),
         taskRows: document.getElementById('task-rows'),
-        journalSection: document.getElementById('journal-section'),
-        journalEmpty: document.getElementById('journal-empty'),
-        journalTable: document.getElementById('journal-table'),
-        journalRows: document.getElementById('journal-rows'),
         statusJobs: document.getElementById('status-jobs'),
         statusRuns: document.getElementById('status-runs'),
         statusConnection: document.getElementById('status-connection'),
-        statusRefresh: document.getElementById('status-refresh')
+        statusRefresh: document.getElementById('status-refresh'),
+        executeDialog: document.getElementById('execute-dialog'),
+        executeJobId: document.getElementById('execute-job-id'),
+        executeArguments: document.getElementById('execute-arguments'),
+        executeError: document.getElementById('execute-error'),
+        executeRun: document.getElementById('execute-run'),
+        executeCancel: document.getElementById('execute-cancel')
     };
 
     function esc(value) {
@@ -81,7 +87,15 @@
     }
 
     function formatTime(value) {
-        return value ? new Date(value).toLocaleTimeString() : '—';
+        if (!value) {
+            return '—';
+        }
+        var date = new Date(value);
+        var now = new Date();
+        var sameDay = date.getFullYear() === now.getFullYear()
+            && date.getMonth() === now.getMonth()
+            && date.getDate() === now.getDate();
+        return sameDay ? date.toLocaleTimeString() : date.toLocaleDateString() + ' ' + date.toLocaleTimeString();
     }
 
     function shortId(value) {
@@ -131,8 +145,14 @@
                 + '<div class="job-target">' + esc(job.targetType || '?') + '.' + esc(job.targetMethod) + '</div>'
                 + '</div>'
                 + '<div class="job-counts">' + counts + '</div>'
+                + '<button type="button" class="execute-button" data-execute-id="' + esc(job.id) + '" title="Execute job">▶</button>'
                 + '</div>';
         });
+        if (state.jobs.length === 0) {
+            elements.jobsEmpty.classList.remove('hidden');
+        } else {
+            elements.jobsEmpty.classList.add('hidden');
+        }
         if (html === lastJobsHtml) {
             return;
         }
@@ -143,68 +163,71 @@
     function renderTasks() {
         if (!state.selectedJobId) {
             elements.tasksTitle.textContent = 'Job Tasks';
+            elements.taskFilters.classList.add('hidden');
             elements.detailPlaceholder.classList.remove('hidden');
             elements.tasksContent.classList.add('hidden');
-            elements.journalSection.classList.add('hidden');
             return;
         }
 
         var job = findJob(state.selectedJobId);
         elements.tasksTitle.textContent = 'Job Tasks — ' + (job ? job.id : state.selectedJobId);
+        elements.taskFilters.classList.remove('hidden');
         elements.detailPlaceholder.classList.add('hidden');
         elements.tasksContent.classList.remove('hidden');
 
         var html = '';
-        state.tasks.forEach(function (task) {
+        state.tasks.filter(function (task) {
+            return state.tasksFilter === 'All' || task.status === state.tasksFilter;
+        }).forEach(function (task) {
             var selected = task.jobTaskId === state.selectedTaskId ? ' selected' : '';
+            var cancellable = task.status === 'Running' || task.status === 'Pending';
             html += '<tr class="task-row' + selected + '" data-task-id="' + esc(task.jobTaskId) + '">'
                 + '<td class="mono" title="' + esc(task.jobTaskId) + '">' + esc(shortId(task.jobTaskId)) + '</td>'
                 + '<td>' + statusBadge(task.status) + '</td>'
                 + '<td>' + esc(task.state || '—') + '</td>'
-                + '<td class="mono">' + esc(formatTime(task.signalDate)) + '</td>'
-                + '<td class="mono">' + esc(formatTime(task.startDate)) + '</td>'
-                + '<td class="mono">' + esc(formatTime(task.endDate)) + '</td>'
+                + '<td class="mono" title="' + esc(new Date(task.signalDate).toISOString()) + '">' + esc(formatTime(task.signalDate)) + '</td>'
+                + '<td class="mono" title="' + esc(task.startDate ? new Date(task.startDate).toISOString() : '') + '">' + esc(formatTime(task.startDate)) + '</td>'
+                + '<td class="mono" title="' + esc(task.endDate ? new Date(task.endDate).toISOString() : '') + '">' + esc(formatTime(task.endDate)) + '</td>'
                 + '<td class="mono">' + esc(formatDuration(task.totalDuration || task.executionDuration)) + '</td>'
+                + '<td class="row-actions">'
+                + (cancellable ? '<button type="button" class="cancel-button" data-cancel-id="' + esc(task.jobTaskId) + '" title="Cancel execution">✕</button>' : '')
+                + '</td>'
                 + '</tr>';
+            if (task.jobTaskId === state.selectedTaskId) {
+                html += renderJournalRow(task);
+            }
         });
-        if (html === lastTasksHtml) {
-            return;
+        if (state.tasks.filter(function (task) {
+            return state.tasksFilter === 'All' || task.status === state.tasksFilter;
+        }).length === 0) {
+            elements.tasksEmpty.classList.remove('hidden');
+        } else {
+            elements.tasksEmpty.classList.add('hidden');
         }
-        lastTasksHtml = html;
-        elements.taskRows.innerHTML = html;
+        if (html !== lastTasksHtml) {
+            lastTasksHtml = html;
+            elements.taskRows.innerHTML = html;
+        }
     }
 
-    function renderJournal() {
-        var task = findSelectedTask();
-        if (!task) {
-            elements.journalSection.classList.add('hidden');
-            return;
+    function renderJournalRow(task) {
+        var entries = task.journal || [];
+        var body = '';
+        if (entries.length === 0) {
+            body = '<div class="empty">No journal entries recorded for this job task.</div>';
+        } else {
+            var rows = '';
+            entries.forEach(function (entry) {
+                rows += '<tr>'
+                    + '<td class="mono">' + esc(formatTime(entry.timestamp)) + '</td>'
+                    + '<td class="level level-' + esc(String(entry.level || '').toLowerCase()) + '">' + esc(entry.level) + '</td>'
+                    + '<td>' + esc(entry.message) + '</td>'
+                    + '</tr>';
+            });
+            body = '<table class="data-table"><thead><tr><th>Timestamp</th><th>Level</th><th>Message</th></tr></thead><tbody>' + rows + '</tbody></table>';
         }
 
-        elements.journalSection.classList.remove('hidden');
-
-        if (!task.journal || task.journal.length === 0) {
-            elements.journalEmpty.classList.remove('hidden');
-            elements.journalTable.classList.add('hidden');
-            return;
-        }
-
-        elements.journalEmpty.classList.add('hidden');
-        elements.journalTable.classList.remove('hidden');
-
-        var html = '';
-        task.journal.forEach(function (entry) {
-            html += '<tr>'
-                + '<td class="mono">' + esc(formatTime(entry.timestamp)) + '</td>'
-                + '<td class="level level-' + esc(String(entry.level || '').toLowerCase()) + '">' + esc(entry.level) + '</td>'
-                + '<td>' + esc(entry.message) + '</td>'
-                + '</tr>';
-        });
-        if (html === lastJournalHtml) {
-            return;
-        }
-        lastJournalHtml = html;
-        elements.journalRows.innerHTML = html;
+        return '<tr class="journal-row"><td colspan="8"><div class="journal-inline">' + body + '</div></td></tr>';
     }
 
     function renderStatusBar() {
@@ -238,7 +261,6 @@
             elements.errorBox.classList.add('hidden');
             renderJobs();
             renderTasks();
-            renderJournal();
             renderStatusBar();
         }).catch(showError);
 
@@ -246,6 +268,11 @@
     }
 
     elements.jobList.addEventListener('click', function (event) {
+        var executeButton = event.target.closest('.execute-button');
+        if (executeButton) {
+            openExecuteDialog(executeButton.getAttribute('data-execute-id'));
+            return;
+        }
         var item = event.target.closest('.job-item');
         if (!item) {
             return;
@@ -257,6 +284,11 @@
     });
 
     elements.taskRows.addEventListener('click', function (event) {
+        var cancelButton = event.target.closest('.cancel-button');
+        if (cancelButton) {
+            cancelTask(cancelButton.getAttribute('data-cancel-id'));
+            return;
+        }
         var row = event.target.closest('.task-row');
         if (!row) {
             return;
@@ -264,7 +296,122 @@
         var taskId = row.getAttribute('data-task-id');
         state.selectedTaskId = state.selectedTaskId === taskId ? null : taskId;
         renderTasks();
-        renderJournal();
+    });
+
+    elements.taskFilters.addEventListener('click', function (event) {
+        var chip = event.target.closest('.filter-chip');
+        if (!chip) {
+            return;
+        }
+        state.tasksFilter = chip.getAttribute('data-filter');
+        elements.taskFilters.querySelectorAll('.filter-chip').forEach(function (item) {
+            item.classList.toggle('selected', item === chip);
+        });
+        renderTasks();
+    });
+
+    var splitter = document.getElementById('splitter');
+    var contentElement = document.querySelector('.content');
+    var splitterDragging = false;
+
+    splitter.addEventListener('pointerdown', function (event) {
+        splitterDragging = true;
+        splitter.setPointerCapture(event.pointerId);
+        document.body.classList.add('resizing');
+        event.preventDefault();
+    });
+
+    splitter.addEventListener('pointermove', function (event) {
+        if (!splitterDragging) {
+            return;
+        }
+        var maxWidth = contentElement.getBoundingClientRect().width - 380;
+        var width = Math.min(Math.max(event.clientX, 220), Math.max(maxWidth, 220));
+        contentElement.style.setProperty('--jobs-width', width + 'px');
+    });
+
+    function endSplitterDrag(event) {
+        if (!splitterDragging) {
+            return;
+        }
+        splitterDragging = false;
+        if (event.pointerId !== undefined) {
+            splitter.releasePointerCapture(event.pointerId);
+        }
+        document.body.classList.remove('resizing');
+    }
+
+    splitter.addEventListener('pointerup', endSplitterDrag);
+    splitter.addEventListener('pointercancel', endSplitterDrag);
+
+    function openExecuteDialog(jobId) {
+        state.executeJobId = jobId;
+        elements.executeJobId.textContent = jobId;
+        elements.executeArguments.value = '';
+        elements.executeError.textContent = '';
+        elements.executeError.classList.add('hidden');
+        elements.executeDialog.showModal();
+    }
+
+    function closeExecuteDialog() {
+        elements.executeDialog.close();
+        state.executeJobId = null;
+    }
+
+    async function runJob() {
+        var jobId = state.executeJobId;
+        if (!jobId) {
+            return;
+        }
+
+        var raw = elements.executeArguments.value.trim();
+        var body = {};
+        if (raw.length > 0) {
+            try {
+                body = { arguments: JSON.parse(raw) };
+            } catch (error) {
+                elements.executeError.textContent = 'Arguments are not valid JSON: ' + error.message;
+                elements.executeError.classList.remove('hidden');
+                return;
+            }
+        }
+
+        try {
+            var response = await fetch('/api/dashboard/jobs/' + encodeURIComponent(jobId) + '/execute', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body)
+            });
+            if (!response.ok) {
+                throw new Error('Execution failed: ' + response.status + ' ' + response.statusText);
+            }
+            closeExecuteDialog();
+            scheduleRefresh();
+        } catch (error) {
+            elements.executeError.textContent = error.message;
+            elements.executeError.classList.remove('hidden');
+        }
+    }
+
+    async function cancelTask(jobTaskId) {
+        try {
+            await fetch('/api/dashboard/tasks/' + encodeURIComponent(jobTaskId) + '/cancel', { method: 'POST' });
+        } catch (error) {
+            // The live event stream reflects the actual state; a failed request surfaces on the next render.
+        }
+        scheduleRefresh();
+    }
+
+    elements.executeRun.addEventListener('click', function () {
+        runJob();
+    });
+
+    elements.executeCancel.addEventListener('click', function () {
+        closeExecuteDialog();
+    });
+
+    elements.executeDialog.addEventListener('close', function () {
+        state.executeJobId = null;
     });
 
     function setConnectionState(state) {
@@ -296,7 +443,7 @@
             var task = findSelectedTask();
             if (task && task.jobTaskId === payload.jobTaskId) {
                 (task.journal = task.journal || []).push(payload);
-                renderJournal();
+                renderTasks();
             }
         });
         eventSource.onopen = function () {
