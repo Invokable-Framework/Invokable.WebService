@@ -1,11 +1,11 @@
-using Invokable.WebService.Authentication;
-using Invokable.WebService.Configuration;
+using Invokable.WebService.Abstractions.Authentication;
+using Invokable.WebService.Abstractions.Configuration;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using System;
 using System.Collections.Generic;
 
-namespace Invokable.WebService.Dashboard;
+namespace Invokable.WebService.Dashboard.Configuration;
 
 /// <summary>Configures the dashboard of a web service; the authentication method decides how requests are authenticated.</summary>
 public sealed class DashboardConfigurationBuilder

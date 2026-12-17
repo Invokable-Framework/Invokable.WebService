@@ -1,7 +1,7 @@
 using Invokable.Observability;
-using Invokable.WebService.Authentication;
-using Invokable.WebService.Configuration;
-using Invokable.WebService.Dashboard;
+using Invokable.WebService.Abstractions.Authentication;
+using Invokable.WebService.Abstractions.Configuration;
+using Invokable.WebService.Dashboard.Configuration;
 using Invokable.WebService.Dashboard.Endpoints;
 using Invokable.WebService.Dashboard.Events;
 using Microsoft.AspNetCore.Builder;
@@ -14,7 +14,7 @@ using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace Invokable.WebService;
+namespace Invokable.WebService.Dashboard.Extensions;
 
 /// <summary>Adds the dashboard UI to a web service.</summary>
 public static class WebServiceConfigurationBuilderDashboardExtensions

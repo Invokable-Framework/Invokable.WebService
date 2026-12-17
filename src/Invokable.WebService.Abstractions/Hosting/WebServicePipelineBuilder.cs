@@ -7,7 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 
-namespace Invokable.WebService.Hosting;
+namespace Invokable.WebService.Abstractions.Hosting;
 
 /// <summary>Composes the request pipeline of the web service over the application's service provider.</summary>
 /// <remarks>The pipeline does not create a separate container; every component resolves services from the host application.</remarks>

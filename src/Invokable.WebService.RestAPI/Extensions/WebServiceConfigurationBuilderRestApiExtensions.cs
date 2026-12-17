@@ -1,11 +1,12 @@
-using Invokable.WebService.Authentication;
-using Invokable.WebService.Configuration;
-using Invokable.WebService.RestAPI;
+using Invokable.WebService.Abstractions;
+using Invokable.WebService.Abstractions.Authentication;
+using Invokable.WebService.Abstractions.Configuration;
+using Invokable.WebService.RestAPI.Configuration;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using System;
 
-namespace Invokable.WebService;
+namespace Invokable.WebService.RestAPI.Extensions;
 
 /// <summary>Adds the REST API to a web service.</summary>
 public static class WebServiceConfigurationBuilderRestApiExtensions

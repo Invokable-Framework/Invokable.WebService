@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Text.Json;
 
-namespace Invokable.WebService;
+namespace Invokable.WebService.Abstractions;
 
 /// <summary>Converts JSON argument values into CLR objects for job execution.</summary>
 public static class JsonArgumentConverter

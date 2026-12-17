@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Authentication;
 using System.Collections.Generic;
 
-namespace Invokable.WebService.Authentication;
+namespace Invokable.WebService.Abstractions.Authentication;
 
 /// <summary>Options for the API key authentication scheme.</summary>
 public sealed class ApiKeyOptions : AuthenticationSchemeOptions

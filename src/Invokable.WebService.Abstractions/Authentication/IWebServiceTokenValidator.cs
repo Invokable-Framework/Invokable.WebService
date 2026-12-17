@@ -2,7 +2,7 @@ using System.Security.Claims;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace Invokable.WebService.Authentication;
+namespace Invokable.WebService.Abstractions.Authentication;
 
 /// <summary>Validates bearer tokens for the REST API. The host application implements this with its token infrastructure, for example a JWT library.</summary>
 public interface IWebServiceTokenValidator

@@ -1,5 +1,7 @@
 using Invokable.Configuration;
-using Invokable.WebService.Configuration;
+using Invokable.WebService.Abstractions.Configuration;
+using Invokable.WebService.Abstractions.Extensions;
+using Invokable.WebService.Abstractions.Hosting;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -10,7 +12,7 @@ using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace Invokable.WebService.Hosting;
+namespace Invokable.WebService.Abstractions.Test.Hosting;
 
 public class WebServiceHostedServiceTests
 {

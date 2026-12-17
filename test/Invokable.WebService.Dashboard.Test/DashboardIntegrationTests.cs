@@ -1,5 +1,8 @@
 using Invokable.Configuration;
-using Invokable.WebService.Authentication;
+using Invokable.WebService.Abstractions.Authentication;
+using Invokable.WebService.Abstractions.Extensions;
+using Invokable.WebService.Dashboard.Extensions;
+using Invokable.WebService.RestAPI.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using System;
@@ -13,7 +16,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
 
-namespace Invokable.WebService;
+namespace Invokable.WebService.Dashboard.Test;
 
 public class DashboardIntegrationTests
 {

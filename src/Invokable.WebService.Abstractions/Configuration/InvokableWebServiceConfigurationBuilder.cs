@@ -5,7 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Net;
 
-namespace Invokable.WebService.Configuration;
+namespace Invokable.WebService.Abstractions.Configuration;
 
 /// <summary>Collects the configuration of a web service hosted inside the application's generic host.</summary>
 /// <remarks>Features such as the REST API and the dashboard contribute services and endpoints to this builder. The web server itself is started by Invokable.WebService.</remarks>

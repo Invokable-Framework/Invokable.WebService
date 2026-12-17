@@ -1,4 +1,4 @@
-using Invokable.WebService.Configuration;
+using Invokable.WebService.Abstractions.Configuration;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
@@ -12,7 +12,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace Invokable.WebService.Hosting;
+namespace Invokable.WebService.Abstractions.Hosting;
 
 /// <summary>Starts and stops the web server inside the application's generic host.</summary>
 /// <remarks>The service composes the request pipeline over the application's service provider, so endpoints and controllers share the DI container of the host application.</remarks>

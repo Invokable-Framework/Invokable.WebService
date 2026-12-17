@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace Invokable.WebService;
+namespace Invokable.WebService.Abstractions;
 
 /// <summary>Provides the shared JSON serializer settings of Invokable.WebService.</summary>
 /// <remarks>All JSON responses of the web service use the same naming policy and converter set, so the REST API, the dashboard, and custom endpoints serialize consistently. The shared options must not be modified.</remarks>

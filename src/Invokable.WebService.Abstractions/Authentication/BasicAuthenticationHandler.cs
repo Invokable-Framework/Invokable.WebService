@@ -7,7 +7,7 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Threading.Tasks;
 
-namespace Invokable.WebService.Authentication;
+namespace Invokable.WebService.Abstractions.Authentication;
 
 /// <summary>Authenticates dashboard requests with Basic credentials validated through the configured credential validator.</summary>
 public sealed class BasicAuthenticationHandler : AuthenticationHandler<BasicAuthenticationOptions>

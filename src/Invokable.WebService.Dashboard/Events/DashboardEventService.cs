@@ -1,6 +1,6 @@
 using Invokable;
 using Invokable.Observability;
-using Invokable.WebService;
+using Invokable.WebService.Abstractions;
 using System;
 using System.Collections.Generic;
 using System.Text.Json;

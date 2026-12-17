@@ -1,6 +1,7 @@
 using Invokable.Configuration;
-using Invokable.WebService.Configuration;
-using Invokable.WebService.Hosting;
+using Invokable.WebService.Abstractions.Configuration;
+using Invokable.WebService.Abstractions.Extensions;
+using Invokable.WebService.Abstractions.Hosting;
 using Microsoft.AspNetCore.Connections;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
@@ -10,7 +11,7 @@ using Microsoft.Extensions.Hosting;
 using System.Diagnostics;
 using System.Linq;
 
-namespace Invokable.WebService;
+namespace Invokable.WebService.Abstractions.Test.Extensions;
 
 public class AddWebServiceTests
 {

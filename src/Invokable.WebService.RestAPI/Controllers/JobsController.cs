@@ -1,6 +1,6 @@
 using Invokable;
 using Invokable.Service;
-using Invokable.WebService;
+using Invokable.WebService.Abstractions;
 using Invokable.WebService.RestAPI.Models;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;

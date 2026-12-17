@@ -13,8 +13,10 @@ using System.Net.Sockets;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Invokable.WebService.Abstractions.Extensions;
+using Invokable.WebService.RestAPI.Extensions;
 
-namespace Invokable.WebService.RestAPI;
+namespace Invokable.WebService.RestAPI.Test;
 
 public class RestApiIntegrationTests
 {

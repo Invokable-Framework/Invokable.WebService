@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Authentication;
 
-namespace Invokable.WebService.Authentication;
+namespace Invokable.WebService.Abstractions.Authentication;
 
 /// <summary>Options for the bearer token authentication scheme.</summary>
 public sealed class JwtOptions : AuthenticationSchemeOptions

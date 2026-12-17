@@ -1,6 +1,6 @@
 using Invokable.Configuration;
 using Invokable.Module;
-using Invokable.WebService.Hosting;
+using Invokable.WebService.Abstractions.Hosting;
 using Microsoft.AspNetCore.Connections;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Routing;
@@ -14,7 +14,7 @@ using System;
 using System.Diagnostics;
 using System.Net;
 
-namespace Invokable.WebService.Configuration;
+namespace Invokable.WebService.Abstractions.Configuration;
 
 /// <summary>Registers a Kestrel web server inside the application's generic host as an Invokable module.</summary>
 public sealed class InvokableWebServiceModule : IInvokableModule

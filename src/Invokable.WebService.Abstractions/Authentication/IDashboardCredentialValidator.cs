@@ -1,7 +1,7 @@
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace Invokable.WebService.Authentication;
+namespace Invokable.WebService.Abstractions.Authentication;
 
 /// <summary>Validates dashboard credentials. The host application implements this against its user store.</summary>
 public interface IDashboardCredentialValidator

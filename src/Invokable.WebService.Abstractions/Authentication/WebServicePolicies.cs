@@ -1,4 +1,4 @@
-namespace Invokable.WebService.Authentication;
+namespace Invokable.WebService.Abstractions.Authentication;
 
 /// <summary>Lists the authorization policy names of the web service.</summary>
 public static class WebServicePolicies

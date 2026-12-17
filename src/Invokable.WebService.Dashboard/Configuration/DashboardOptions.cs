@@ -1,6 +1,6 @@
 using System;
 
-namespace Invokable.WebService.Dashboard;
+namespace Invokable.WebService.Dashboard.Configuration;
 
 /// <summary>Configures the dashboard of Invokable.WebService.</summary>
 public sealed class DashboardOptions

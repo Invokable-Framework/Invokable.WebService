@@ -6,7 +6,7 @@ using System.Security.Claims;
 using System.Text.Encodings.Web;
 using System.Threading.Tasks;
 
-namespace Invokable.WebService.Authentication;
+namespace Invokable.WebService.Abstractions.Authentication;
 
 /// <summary>Authenticates requests with a bearer token validated through the configured token validator.</summary>
 public sealed class JwtAuthenticationHandler : AuthenticationHandler<JwtOptions>

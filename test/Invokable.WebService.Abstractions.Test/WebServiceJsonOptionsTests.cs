@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Invokable.WebService;
+namespace Invokable.WebService.Abstractions.Test;
 
 public class WebServiceJsonOptionsTests
 {

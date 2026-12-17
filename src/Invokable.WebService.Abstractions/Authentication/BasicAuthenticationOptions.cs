@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Authentication;
 
-namespace Invokable.WebService.Authentication;
+namespace Invokable.WebService.Abstractions.Authentication;
 
 /// <summary>Options for the basic authentication scheme of the dashboard.</summary>
 public sealed class BasicAuthenticationOptions : AuthenticationSchemeOptions

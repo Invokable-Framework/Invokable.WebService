@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Http.Features;
 using System;
 using System.Threading.Tasks;
 
-namespace Invokable.WebService.Hosting;
+namespace Invokable.WebService.Abstractions.Hosting;
 
 /// <summary>Connects the composed request pipeline to the web server.</summary>
 internal sealed class HostingHttpApplication : IHttpApplication<DefaultHttpContext>

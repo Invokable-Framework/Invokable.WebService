@@ -1,8 +1,8 @@
 using Invokable.Conditions;
 using Invokable.Pipeline;
 using Invokable.Service;
-using Invokable.WebService;
-using Invokable.WebService.Authentication;
+using Invokable.WebService.Abstractions;
+using Invokable.WebService.Abstractions.Authentication;
 using Invokable.WebService.Dashboard.Events;
 using Invokable.WebService.Dashboard.Models;
 using Microsoft.AspNetCore.Builder;

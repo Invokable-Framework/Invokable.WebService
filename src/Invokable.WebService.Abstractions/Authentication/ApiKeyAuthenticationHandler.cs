@@ -7,7 +7,7 @@ using System.Security.Claims;
 using System.Text.Encodings.Web;
 using System.Threading.Tasks;
 
-namespace Invokable.WebService.Authentication;
+namespace Invokable.WebService.Abstractions.Authentication;
 
 /// <summary>Authenticates requests with an API key carried in a header.</summary>
 public sealed class ApiKeyAuthenticationHandler : AuthenticationHandler<ApiKeyOptions>

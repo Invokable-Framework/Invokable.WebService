@@ -1,8 +1,8 @@
 using Invokable.Configuration;
-using Invokable.WebService.Configuration;
+using Invokable.WebService.Abstractions.Configuration;
 using System;
 
-namespace Invokable.WebService;
+namespace Invokable.WebService.Abstractions.Extensions;
 
 /// <summary>Registers web services on an <see cref="IInvokableConfigurationBuilder"/>.</summary>
 public static class InvokableConfigurationBuilderExtensions
