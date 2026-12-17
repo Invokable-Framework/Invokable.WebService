@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Invokable.WebService.Abstractions/Invokable.WebService.Abstractions.csproj" Id="a0406059-cfb1-4792-82ae-350fd6c9f761" />
+    <Project Path="src/Invokable.WebService.Dashboard/Invokable.WebService.Dashboard.csproj" Id="b45eb276-e48e-4a47-8aad-442fcbf6c116" />
+    <Project Path="src/Invokable.WebService.RestAPI/Invokable.WebService.RestAPI.csproj" />
+  </Folder>
+  <Folder Name="/test/">
+    <Project Path="test/Invokable.WebService.Abstractions.Test/Invokable.WebService.Abstractions.Test.csproj" Id="763ac5f5-1e1a-4ac9-9e6f-44a71cf32046" />
+    <Project Path="test/Invokable.WebService.Dashboard.Test/Invokable.WebService.Dashboard.Test.csproj" Id="94e8b88d-24c1-4444-b605-064cdb1c5efd" />
+    <Project Path="test/Invokable.WebService.RestAPI.Test/Invokable.WebService.RestAPI.Test.csproj" />
+  </Folder>
+</Solution>

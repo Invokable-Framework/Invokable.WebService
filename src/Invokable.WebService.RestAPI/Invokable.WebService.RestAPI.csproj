@@ -1,0 +1,23 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<TargetFrameworks>net11.0;net10.0;net9.0;net8.0</TargetFrameworks>
+		<PackageId>Invokable.WebService.RestAPI</PackageId>
+		<Description>The REST API of Invokable.WebService — a web service layer for the Invokable job-execution library for .NET.</Description>
+		<PackageReadmeFile>README.md</PackageReadmeFile>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\Invokable.WebService.Abstractions\Invokable.WebService.Abstractions.csproj" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<!-- ASP.NET Core shared framework: MVC, routing. -->
+		<FrameworkReference Include="Microsoft.AspNetCore.App" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<None Include="..\..\README.md" Pack="true" PackagePath="\" />
+	</ItemGroup>
+
+</Project>

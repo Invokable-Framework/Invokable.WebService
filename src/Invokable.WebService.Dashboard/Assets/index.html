@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{title}}</title>
+    <base href="{{base}}">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body data-health-path="{{healthPath}}">
+    <header class="titlebar">
+        <span class="title">{{title}}</span>
+        <span id="health" class="health-badge">checking…</span>
+    </header>
+    <main class="content">
+        <section class="pane" id="jobs-pane">
+            <div class="pane-header">Jobs</div>
+            <p id="error" class="error hidden"></p>
+            <div id="job-list" class="job-list"></div>
+        </section>
+        <section class="pane" id="detail-pane">
+            <div class="pane-header" id="tasks-title">Job Tasks</div>
+            <div id="detail-placeholder" class="empty">Select a job on the left to view its job tasks.</div>
+            <div id="tasks-content" class="hidden">
+                <table class="data-table" id="task-table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Status</th>
+                            <th>State</th>
+                            <th>Signal</th>
+                            <th>Start</th>
+                            <th>End</th>
+                            <th>Duration</th>
+                        </tr>
+                    </thead>
+                    <tbody id="task-rows"></tbody>
+                </table>
+            </div>
+            <div id="journal-section" class="hidden">
+                <div class="pane-header">Journal</div>
+                <div id="journal-empty" class="empty">No journal entries recorded for the selected job task.</div>
+                <table class="data-table hidden" id="journal-table">
+                    <thead>
+                        <tr>
+                            <th>Timestamp</th>
+                            <th>Level</th>
+                            <th>Message</th>
+                        </tr>
+                    </thead>
+                    <tbody id="journal-rows"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+    <footer class="statusbar">
+        <span id="status-jobs"></span>
+        <span id="status-runs"></span>
+        <span class="spacer"></span>
+        <span id="status-refresh"></span>
+    </footer>
+    <script src="app.js"></script>
+</body>
+</html>

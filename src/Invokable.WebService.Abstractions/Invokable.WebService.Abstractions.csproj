@@ -1,0 +1,29 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<TargetFrameworks>net11.0;net10.0;net9.0;net8.0</TargetFrameworks>
+		<PackageId>Invokable.WebService.Abstractions</PackageId>
+		<Description>The public contracts of Invokable.WebService — a web service layer for the Invokable job-execution library for .NET.</Description>
+		<PackageReadmeFile>README.md</PackageReadmeFile>
+	</PropertyGroup>
+
+	<ItemGroup Condition="'$(UseLocalInvokable)' == 'true'">
+		<!-- Development under the umbrella solution: local projects. -->
+		<ProjectReference Include="..\..\..\Invokable.Core\src\Invokable.Abstractions\Invokable.Abstractions.csproj" />
+	</ItemGroup>
+
+	<ItemGroup Condition="'$(UseLocalInvokable)' != 'true'">
+		<!-- Standalone repository builds and CI: NuGet packages. -->
+		<PackageReference Include="Invokable.Abstractions" Version="0.1.0" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<!-- ASP.NET Core shared framework: Kestrel, routing, HTTP abstractions. -->
+		<FrameworkReference Include="Microsoft.AspNetCore.App" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<None Include="..\..\README.md" Pack="true" PackagePath="\" />
+	</ItemGroup>
+
+</Project>
