@@ -196,7 +196,7 @@
         }
 
         var job = findJob(state.selectedJobId);
-        elements.tasksTitle.textContent = 'Job Tasks — ' + (job ? job.id : state.selectedJobId);
+        elements.tasksTitle.textContent = 'Job Tasks — ' + (job ? (job.name || job.id) : state.selectedJobId);
         elements.taskFilters.classList.remove('hidden');
         elements.detailPlaceholder.classList.add('hidden');
         elements.tasksContent.classList.remove('hidden');
