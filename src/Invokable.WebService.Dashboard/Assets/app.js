@@ -150,13 +150,15 @@
             if (job.pendingTasks > 0) {
                 counts += '<span class="count count-pending" title="queued executions">' + job.pendingTasks + '</span>';
             }
-            html += '<div class="job-item' + selected + '" data-job-id="' + esc(job.id) + '">'
+            var disabled = job.enabled === false;
+            html += '<div class="job-item' + selected + (disabled ? ' job-disabled' : '') + '" data-job-id="' + esc(job.id) + '">'
                 + '<span class="job-dot ' + jobDotClass(job) + '"></span>'
                 + '<div class="job-info">'
                 + '<div class="job-id">' + esc(job.id) + '</div>'
                 + '<div class="job-target">' + esc(job.targetType || '?') + '.' + esc(job.targetMethod) + '</div>'
                 + '</div>'
                 + '<div class="job-counts">' + counts + '</div>'
+                + '<button type="button" class="toggle-button' + (disabled ? ' off' : '') + '" data-toggle-id="' + esc(job.id) + '" title="' + (disabled ? 'Enable job' : 'Disable job') + '">' + (disabled ? 'Disabled' : 'Enabled') + '</button>'
                 + '<button type="button" class="execute-button" data-execute-id="' + esc(job.id) + '" title="Execute job">▶</button>'
                 + '</div>';
         });
@@ -434,6 +436,11 @@
     }
 
     elements.jobList.addEventListener('click', function (event) {
+        var toggleButton = event.target.closest('.toggle-button');
+        if (toggleButton) {
+            toggleJob(toggleButton.getAttribute('data-toggle-id'));
+            return;
+        }
         var executeButton = event.target.closest('.execute-button');
         if (executeButton) {
             openExecuteDialog(executeButton.getAttribute('data-execute-id'));
@@ -660,6 +667,17 @@
     async function cancelTask(jobTaskId) {
         try {
             await fetch('/api/dashboard/tasks/' + encodeURIComponent(jobTaskId) + '/cancel', { method: 'POST' });
+        } catch (error) {
+            // The live event stream reflects the actual state; a failed request surfaces on the next render.
+        }
+        scheduleRefresh();
+    }
+
+    async function toggleJob(jobId) {
+        var job = findJob(jobId);
+        var action = job && job.enabled === false ? 'enable' : 'disable';
+        try {
+            await fetch('/api/dashboard/jobs/' + encodeURIComponent(jobId) + '/' + action, { method: 'POST' });
         } catch (error) {
             // The live event stream reflects the actual state; a failed request surfaces on the next render.
         }

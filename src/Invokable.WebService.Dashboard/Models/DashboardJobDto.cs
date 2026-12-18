@@ -25,6 +25,8 @@ public sealed class DashboardJobDto
 
     /// <summary>Gets the name of the target method.</summary>
     public string TargetMethod { get; init; } = string.Empty;
+    /// <summary>Gets a value indicating whether the job accepts executions; a disabled job skips every execution.</summary>
+    public bool Enabled { get; init; }
 
     /// <summary>Gets the number of currently running executions of the job.</summary>
     public int RunningTasks { get; init; }
@@ -49,6 +51,7 @@ public sealed class DashboardJobDto
             Name = job.Name,
             TargetType = job.TargetMethod.DeclaringType?.Name,
             TargetMethod = job.TargetMethod.Name,
+            Enabled = job.Enabled,
             RunningTasks = recordedTasks.Count(task => task.Status.Status == JobTaskStatusEnum.Running),
             PendingTasks = recordedTasks.Count(task => task.Status.Status == JobTaskStatusEnum.Pending),
             Parameters = job.TargetMethod.GetParameters()

@@ -116,6 +116,9 @@ internal static class DashboardDataEndpoints
             await context.Response.WriteAsJsonAsync(DashboardJobTaskDto.FromJobTask(jobTask, await journalService.ReadEntriesAsync(jobTask.JobTaskId)), WebServiceJsonOptions.SerializerOptions, context.RequestAborted);
         });
 
+        var enable = endpoints.MapPost("/api/dashboard/jobs/{jobId}/enable", context => SetJobEnabledAsync(context, true));
+        var disable = endpoints.MapPost("/api/dashboard/jobs/{jobId}/disable", context => SetJobEnabledAsync(context, false));
+
         var cancel = endpoints.MapPost("/api/dashboard/tasks/{jobTaskId:guid}/cancel", async context =>
         {
             var jobTaskService = context.RequestServices.GetRequiredService<IJobTaskService>();
@@ -165,6 +168,8 @@ internal static class DashboardDataEndpoints
             jobs.RequireAuthorization(authorizationPolicy);
             tasks.RequireAuthorization(authorizationPolicy);
             execute.RequireAuthorization(authorizationPolicy);
+            enable.RequireAuthorization(authorizationPolicy);
+            disable.RequireAuthorization(authorizationPolicy);
             cancel.RequireAuthorization(authorizationPolicy);
             pipeline.RequireAuthorization(authorizationPolicy);
         }
@@ -228,5 +233,22 @@ internal static class DashboardDataEndpoints
     private static int ParseLimit(string? limit)
     {
         return int.TryParse(limit, out var parsed) && parsed > 0 ? parsed : 10;
+    }
+
+    /// <summary>Sets the enabled state of a job and responds with the updated job.</summary>
+    private static async Task SetJobEnabledAsync(HttpContext context, bool enabled)
+    {
+        var jobId = context.Request.RouteValues["jobId"] as string ?? string.Empty;
+        var jobService = context.RequestServices.GetRequiredService<IJobService>();
+        var jobTaskService = context.RequestServices.GetRequiredService<IJobTaskService>();
+
+        var job = jobService.SetEnabled(jobId, enabled);
+        if (job is null)
+        {
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+
+        await context.Response.WriteAsJsonAsync(DashboardJobDto.FromJob(job, await jobTaskService.ReadTasksAsync(job)), WebServiceJsonOptions.SerializerOptions, context.RequestAborted);
     }
 }

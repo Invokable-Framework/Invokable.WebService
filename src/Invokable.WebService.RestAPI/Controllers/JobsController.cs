@@ -115,4 +115,32 @@ public sealed class JobsController : ControllerBase
             ? StatusCode(StatusCodes.Status500InternalServerError, JobTaskDto.FromJobTask(jobTask, await journalService.ReadEntriesAsync(jobTask.JobTaskId)))
             : Ok(JobTaskDto.FromJobTask(jobTask, await journalService.ReadEntriesAsync(jobTask.JobTaskId)));
     }
+
+    /// <summary>Enables a registered job; executions are admitted again.</summary>
+    /// <param name="jobId">The stable identifier of the job.</param>
+    /// <returns>The updated job.</returns>
+    [HttpPost("{jobId}/enable")]
+    public IActionResult Enable(string jobId)
+    {
+        return SetEnabled(jobId, true);
+    }
+
+    /// <summary>Disables a registered job; every execution is skipped until the job is enabled again.</summary>
+    /// <param name="jobId">The stable identifier of the job.</param>
+    /// <returns>The updated job.</returns>
+    [HttpPost("{jobId}/disable")]
+    public IActionResult Disable(string jobId)
+    {
+        return SetEnabled(jobId, false);
+    }
+
+    /// <summary>Sets the enabled state of a registered job.</summary>
+    /// <param name="jobId">The stable identifier of the job.</param>
+    /// <param name="enabled">Whether the job accepts executions.</param>
+    /// <returns>The updated job, or not found when the job is not registered.</returns>
+    private IActionResult SetEnabled(string jobId, bool enabled)
+    {
+        var job = jobService.SetEnabled(jobId, enabled);
+        return job is null ? NotFound() : Ok(JobDto.FromJob(job));
+    }
 }

@@ -73,6 +73,49 @@ public class RestApiIntegrationTests
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }
+    [Test]
+    public async Task Jobs_expose_the_enabled_state()
+    {
+        using var fixture = CreateWebHost();
+
+        var response = await fixture.HttpClient.GetAsync("/api/jobs/echo");
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var job = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.That(job.GetProperty("enabled").GetBoolean(), Is.True);
+    }
+
+    [Test]
+    public async Task Disable_skips_executions_until_the_job_is_enabled_again()
+    {
+        using var fixture = CreateWebHost(builder => builder.ConfigureJobs(jobs =>
+            jobs.Add((Action)(() => throw new InvalidOperationException("never"))).Id("switchable").Disabled()));
+
+        var disabled = await fixture.HttpClient.PostAsync("/api/jobs/switchable/disable", null);
+        Assert.That(disabled.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var job = await disabled.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.That(job.GetProperty("enabled").GetBoolean(), Is.False);
+
+        var execution = await fixture.HttpClient.PostAsJsonAsync("/api/jobs/switchable/execute", new { });
+        Assert.That(execution.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var jobTask = await execution.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.That(jobTask.GetProperty("status").GetString(), Is.EqualTo("Skipped"));
+
+        var enabled = await fixture.HttpClient.PostAsync("/api/jobs/switchable/enable", null);
+        Assert.That(enabled.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        job = await enabled.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.That(job.GetProperty("enabled").GetBoolean(), Is.True);
+    }
+
+    [Test]
+    public async Task Disable_of_an_unknown_job_is_not_found()
+    {
+        using var fixture = CreateWebHost();
+
+        var response = await fixture.HttpClient.PostAsync("/api/jobs/unknown/disable", null);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+    }
 
     [Test]
     public async Task Execute_with_wait_false_returns_accepted_and_the_task_can_be_polled()

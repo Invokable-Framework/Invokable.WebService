@@ -32,6 +32,8 @@ public sealed class JobDto
 
     /// <summary>Gets the maximum duration of an execution; <see langword="null"/> means unlimited.</summary>
     public TimeSpan? Timeout { get; init; }
+    /// <summary>Gets a value indicating whether the job accepts executions; a disabled job skips every execution.</summary>
+    public bool Enabled { get; init; }
 
     /// <summary>Gets the names of the default arguments of the job.</summary>
     public IReadOnlyCollection<string> DefaultArgumentNames { get; init; } = Array.Empty<string>();
@@ -52,6 +54,7 @@ public sealed class JobDto
             MaxConcurrency = job.MaxConcurrency,
             MaxQueueDepth = job.MaxQueueDepth,
             Timeout = job.Timeout,
+            Enabled = job.Enabled,
             DefaultArgumentNames = job.DefaultArguments.Keys.ToArray()
         };
     }

@@ -474,6 +474,39 @@ tr.task-row.selected {
     border-color: var(--accent);
 }
 
+.toggle-button {
+    flex: 0 0 auto;
+    padding: 3px 7px;
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    background: var(--panel-header);
+    color: var(--ok);
+    font-size: 10px;
+    line-height: 1;
+    cursor: pointer;
+    visibility: hidden;
+}
+
+.toggle-button.off {
+    visibility: visible;
+    color: var(--pending);
+}
+
+.job-item:hover .toggle-button,
+.job-item.selected .toggle-button {
+    visibility: visible;
+}
+
+.toggle-button:hover {
+    background: var(--selected);
+    border-color: var(--accent);
+}
+
+.job-item.job-disabled .job-dot,
+.job-item.job-disabled .job-info {
+    opacity: 0.5;
+}
+
 /* ── Task filters ──────────────────────────────────────── */
 
 .task-filters {
