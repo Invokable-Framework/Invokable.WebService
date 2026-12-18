@@ -116,6 +116,58 @@ public class RestApiIntegrationTests
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }
+    [Test]
+    public async Task Update_renames_and_toggles_a_job()
+    {
+        using var fixture = CreateWebHost();
+
+        var response = await fixture.HttpClient.PatchAsJsonAsync("/api/jobs/echo", new { name = "Echo renamed", enabled = false });
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var job = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.That(job.GetProperty("name").GetString(), Is.EqualTo("Echo renamed"));
+        Assert.That(job.GetProperty("enabled").GetBoolean(), Is.False);
+
+        var execution = await fixture.HttpClient.PostAsJsonAsync("/api/jobs/echo/execute", new { });
+        Assert.That(execution.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var jobTask = await execution.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.That(jobTask.GetProperty("status").GetString(), Is.EqualTo("Skipped"));
+
+        var enable = await fixture.HttpClient.PatchAsJsonAsync("/api/jobs/echo", new { enabled = true });
+        Assert.That(enable.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        job = await enable.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.That(job.GetProperty("enabled").GetBoolean(), Is.True);
+        Assert.That(job.GetProperty("name").GetString(), Is.EqualTo("Echo renamed"));
+    }
+
+    [Test]
+    public async Task Update_of_an_unknown_job_is_not_found()
+    {
+        using var fixture = CreateWebHost();
+
+        var response = await fixture.HttpClient.PatchAsJsonAsync("/api/jobs/unknown", new { name = "x" });
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+    }
+
+    [Test]
+    public async Task Update_rejects_an_empty_name()
+    {
+        using var fixture = CreateWebHost();
+
+        var response = await fixture.HttpClient.PatchAsJsonAsync("/api/jobs/echo", new { name = "   " });
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+    }
+
+    [Test]
+    public async Task Update_rejects_a_request_without_changes()
+    {
+        using var fixture = CreateWebHost();
+
+        var response = await fixture.HttpClient.PatchAsJsonAsync("/api/jobs/echo", new { });
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+    }
 
     [Test]
     public async Task Execute_with_wait_false_returns_accepted_and_the_task_can_be_polled()

@@ -8,6 +8,7 @@
         selectedTaskId: null,
         tasksFilter: 'All',
         executeJobId: null,
+        optionsJobId: null,
         sortColumn: null,
         sortDirection: 'desc',
         journalErrorsOnly: false,
@@ -49,7 +50,14 @@
         executeArguments: document.getElementById('execute-arguments'),
         executeError: document.getElementById('execute-error'),
         executeRun: document.getElementById('execute-run'),
-        executeCancel: document.getElementById('execute-cancel')
+        executeCancel: document.getElementById('execute-cancel'),
+        optionsDialog: document.getElementById('options-dialog'),
+        optionsJobId: document.getElementById('options-job-id'),
+        optionsName: document.getElementById('options-name'),
+        optionsEnabled: document.getElementById('options-enabled'),
+        optionsError: document.getElementById('options-error'),
+        optionsSave: document.getElementById('options-save'),
+        optionsCancel: document.getElementById('options-cancel')
     };
 
     function esc(value) {
@@ -151,14 +159,18 @@
                 counts += '<span class="count count-pending" title="queued executions">' + job.pendingTasks + '</span>';
             }
             var disabled = job.enabled === false;
-            html += '<div class="job-item' + selected + (disabled ? ' job-disabled' : '') + '" data-job-id="' + esc(job.id) + '">'
+            var countsHtml = counts;
+            if (disabled) {
+                countsHtml += '<span class="count count-disabled" title="The job is disabled">Disabled</span>';
+            }
+            html += '<div class="job-item' + selected + (disabled ? ' job-disabled' : '') + '" data-job-id="' + esc(job.id) + '" title="Job ID: ' + esc(job.id) + '">'
                 + '<span class="job-dot ' + jobDotClass(job) + '"></span>'
                 + '<div class="job-info">'
-                + '<div class="job-id">' + esc(job.id) + '</div>'
+                + '<div class="job-id">' + esc(job.name || job.id) + '</div>'
                 + '<div class="job-target">' + esc(job.targetType || '?') + '.' + esc(job.targetMethod) + '</div>'
                 + '</div>'
-                + '<div class="job-counts">' + counts + '</div>'
-                + '<button type="button" class="toggle-button' + (disabled ? ' off' : '') + '" data-toggle-id="' + esc(job.id) + '" title="' + (disabled ? 'Enable job' : 'Disable job') + '">' + (disabled ? 'Disabled' : 'Enabled') + '</button>'
+                + '<div class="job-counts">' + countsHtml + '</div>'
+                + '<button type="button" class="options-button" data-options-id="' + esc(job.id) + '" title="Job options">⚙</button>'
                 + '<button type="button" class="execute-button" data-execute-id="' + esc(job.id) + '" title="Execute job">▶</button>'
                 + '</div>';
         });
@@ -436,9 +448,9 @@
     }
 
     elements.jobList.addEventListener('click', function (event) {
-        var toggleButton = event.target.closest('.toggle-button');
-        if (toggleButton) {
-            toggleJob(toggleButton.getAttribute('data-toggle-id'));
+        var optionsButton = event.target.closest('.options-button');
+        if (optionsButton) {
+            openOptionsDialog(optionsButton.getAttribute('data-options-id'));
             return;
         }
         var executeButton = event.target.closest('.execute-button');
@@ -673,15 +685,59 @@
         scheduleRefresh();
     }
 
-    async function toggleJob(jobId) {
+    function openOptionsDialog(jobId) {
         var job = findJob(jobId);
-        var action = job && job.enabled === false ? 'enable' : 'disable';
-        try {
-            await fetch('/api/dashboard/jobs/' + encodeURIComponent(jobId) + '/' + action, { method: 'POST' });
-        } catch (error) {
-            // The live event stream reflects the actual state; a failed request surfaces on the next render.
+        state.optionsJobId = jobId;
+        elements.optionsJobId.textContent = jobId;
+        elements.optionsName.value = job ? (job.name || job.id) : jobId;
+        elements.optionsEnabled.checked = job ? job.enabled !== false : true;
+        elements.optionsError.textContent = '';
+        elements.optionsError.classList.add('hidden');
+        elements.optionsDialog.showModal();
+    }
+
+    function closeOptionsDialog() {
+        elements.optionsDialog.close();
+    }
+
+    async function saveJobOptions() {
+        var jobId = state.optionsJobId;
+        if (!jobId) {
+            return;
         }
-        scheduleRefresh();
+
+        var name = elements.optionsName.value.trim();
+        if (name.length === 0) {
+            elements.optionsError.textContent = 'The name must not be empty.';
+            elements.optionsError.classList.remove('hidden');
+            return;
+        }
+
+        var body = { name: name, enabled: elements.optionsEnabled.checked };
+        try {
+            var response = await fetch('/api/dashboard/jobs/' + encodeURIComponent(jobId) + '/update', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body)
+            });
+            if (!response.ok) {
+                var message = 'Update failed: ' + response.status + ' ' + response.statusText;
+                try {
+                    var payload = await response.json();
+                    if (payload && payload.error) {
+                        message = payload.error;
+                    }
+                } catch (parseError) {
+                    // The error body is optional; the status line is enough.
+                }
+                throw new Error(message);
+            }
+            closeOptionsDialog();
+            scheduleRefresh();
+        } catch (error) {
+            elements.optionsError.textContent = error.message;
+            elements.optionsError.classList.remove('hidden');
+        }
     }
 
     elements.executeRun.addEventListener('click', function () {
@@ -690,6 +746,21 @@
 
     elements.executeCancel.addEventListener('click', function () {
         closeExecuteDialog();
+    });
+
+    elements.optionsSave.addEventListener('click', function () {
+        saveJobOptions();
+    });
+
+    elements.optionsCancel.addEventListener('click', function () {
+        closeOptionsDialog();
+    });
+
+    elements.optionsName.addEventListener('keydown', function (event) {
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            saveJobOptions();
+        }
     });
 
     elements.executeDialog.addEventListener('close', function () {

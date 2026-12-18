@@ -93,6 +93,27 @@ public class DashboardIntegrationTests
         job = await enabled.Content.ReadFromJsonAsync<JsonElement>();
         Assert.That(job.GetProperty("enabled").GetBoolean(), Is.True);
     }
+    [Test]
+    public async Task Update_renames_a_job_and_skips_disabled_executions()
+    {
+        using var fixture = CreateWebHost();
+
+        var update = await fixture.HttpClient.PostAsJsonAsync("/api/dashboard/jobs/echo/update", new { name = "Echo renamed", enabled = false });
+        Assert.That(update.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var job = await update.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.That(job.GetProperty("name").GetString(), Is.EqualTo("Echo renamed"));
+        Assert.That(job.GetProperty("enabled").GetBoolean(), Is.False);
+
+        var jobs = await fixture.HttpClient.GetAsync("/api/dashboard/jobs");
+        var parsed = await jobs.Content.ReadFromJsonAsync<JsonElement>();
+        var echo = parsed.EnumerateArray().First(item => item.GetProperty("id").GetString() == "echo");
+        Assert.That(echo.GetProperty("name").GetString(), Is.EqualTo("Echo renamed"));
+
+        var execute = await fixture.HttpClient.PostAsJsonAsync("/api/dashboard/jobs/echo/execute", new { });
+        Assert.That(execute.StatusCode, Is.EqualTo(HttpStatusCode.Accepted));
+        var jobTask = await execute.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.That(jobTask.GetProperty("status").GetString(), Is.EqualTo("Skipped"));
+    }
 
     [Test]
     public async Task Dashboard_and_RestAPI_work_side_by_side()

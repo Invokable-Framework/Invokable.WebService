@@ -143,4 +143,39 @@ public sealed class JobsController : ControllerBase
         var job = jobService.SetEnabled(jobId, enabled);
         return job is null ? NotFound() : Ok(JobDto.FromJob(job));
     }
+
+    /// <summary>Updates a registered job; only the supplied fields are changed.</summary>
+    /// <param name="jobId">The stable identifier of the job.</param>
+    /// <param name="request">The fields to update; <see langword="null"/> fields keep their current value.</param>
+    /// <returns>The updated job.</returns>
+    [HttpPatch("{jobId}")]
+    public IActionResult Update(string jobId, [FromBody] UpdateJobRequest? request)
+    {
+        if (jobService.Find(jobId) is null)
+        {
+            return NotFound();
+        }
+
+        if (request is null || (request.Name is null && request.Enabled is null))
+        {
+            return BadRequest(new { error = "Specify at least one of 'name' or 'enabled'." });
+        }
+
+        if (request.Name is not null && string.IsNullOrWhiteSpace(request.Name))
+        {
+            return BadRequest(new { error = "The name must not be empty." });
+        }
+
+        if (request.Name is not null && jobService.Rename(jobId, request.Name) is null)
+        {
+            return NotFound();
+        }
+
+        if (request.Enabled is not null && jobService.SetEnabled(jobId, request.Enabled.Value) is null)
+        {
+            return NotFound();
+        }
+
+        return Ok(JobDto.FromJob(jobService.Find(jobId)!));
+    }
 }

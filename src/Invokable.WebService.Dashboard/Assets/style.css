@@ -474,37 +474,61 @@ tr.task-row.selected {
     border-color: var(--accent);
 }
 
-.toggle-button {
+.options-button {
     flex: 0 0 auto;
-    padding: 3px 7px;
+    width: 24px;
+    height: 24px;
+    padding: 0;
     border: 1px solid var(--border);
     border-radius: 2px;
     background: var(--panel-header);
-    color: var(--ok);
-    font-size: 10px;
+    color: var(--text);
+    font-size: 12px;
     line-height: 1;
     cursor: pointer;
     visibility: hidden;
 }
 
-.toggle-button.off {
-    visibility: visible;
-    color: var(--pending);
-}
-
-.job-item:hover .toggle-button,
-.job-item.selected .toggle-button {
+.job-item:hover .options-button,
+.job-item.selected .options-button {
     visibility: visible;
 }
 
-.toggle-button:hover {
+.options-button:hover {
     background: var(--selected);
     border-color: var(--accent);
+}
+
+.count-disabled {
+    background: rgba(220, 220, 170, 0.16);
+    color: var(--muted);
+    min-width: 0;
+    font-family: "Segoe UI", sans-serif;
 }
 
 .job-item.job-disabled .job-dot,
 .job-item.job-disabled .job-info {
     opacity: 0.5;
+}
+
+.options-name {
+    width: 100%;
+    margin: 4px 0 12px;
+    padding: 6px 8px;
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    background: var(--panel-header);
+    color: var(--text);
+    font-size: 12px;
+}
+
+.options-checkbox {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 4px 0 12px;
+    font-size: 12px;
+    color: var(--text);
 }
 
 /* ── Task filters ──────────────────────────────────────── */

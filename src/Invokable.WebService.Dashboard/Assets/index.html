@@ -75,6 +75,21 @@
             </div>
         </form>
     </dialog>
+    <dialog id="options-dialog">
+        <form method="dialog" class="execute-form">
+            <div class="execute-title">Job options <span id="options-job-id" class="mono"></span></div>
+            <label class="execute-label" for="options-name">Name</label>
+            <input id="options-name" class="options-name mono" type="text" spellcheck="false">
+            <label class="options-checkbox">
+                <input type="checkbox" id="options-enabled"> Enabled — the job accepts executions
+            </label>
+            <p id="options-error" class="execute-error hidden"></p>
+            <div class="execute-actions">
+                <button type="button" id="options-cancel" class="dialog-button">Cancel</button>
+                <button type="button" id="options-save" class="dialog-button primary">Save</button>
+            </div>
+        </form>
+    </dialog>
     <dialog id="info-dialog">
         <form method="dialog" class="info-form">
             <div class="info-title">Pipeline &amp; Conditions</div>

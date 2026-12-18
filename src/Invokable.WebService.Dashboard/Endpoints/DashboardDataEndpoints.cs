@@ -119,6 +119,68 @@ internal static class DashboardDataEndpoints
         var enable = endpoints.MapPost("/api/dashboard/jobs/{jobId}/enable", context => SetJobEnabledAsync(context, true));
         var disable = endpoints.MapPost("/api/dashboard/jobs/{jobId}/disable", context => SetJobEnabledAsync(context, false));
 
+        var update = endpoints.MapPost("/api/dashboard/jobs/{jobId}/update", async context =>
+        {
+            var jobId = context.Request.RouteValues["jobId"] as string ?? string.Empty;
+            var jobService = context.RequestServices.GetRequiredService<IJobService>();
+            var jobTaskService = context.RequestServices.GetRequiredService<IJobTaskService>();
+
+            var job = jobService.Find(jobId);
+            if (job is null)
+            {
+                context.Response.StatusCode = StatusCodes.Status404NotFound;
+                return;
+            }
+
+            DashboardJobUpdateRequest? request = null;
+            if (context.Request.ContentType is not null)
+            {
+                try
+                {
+                    request = await context.Request.ReadFromJsonAsync<DashboardJobUpdateRequest>(WebServiceJsonOptions.SerializerOptions, context.RequestAborted);
+                }
+                catch (System.Text.Json.JsonException)
+                {
+                    // An unreadable body provides no changes.
+                }
+            }
+
+            if (request is null || (request.Name is null && request.Enabled is null))
+            {
+                context.Response.StatusCode = StatusCodes.Status400BadRequest;
+                await context.Response.WriteAsJsonAsync(new { error = "Specify at least one of 'name' or 'enabled'." }, WebServiceJsonOptions.SerializerOptions, context.RequestAborted);
+                return;
+            }
+
+            if (request.Name is not null && string.IsNullOrWhiteSpace(request.Name))
+            {
+                context.Response.StatusCode = StatusCodes.Status400BadRequest;
+                await context.Response.WriteAsJsonAsync(new { error = "The name must not be empty." }, WebServiceJsonOptions.SerializerOptions, context.RequestAborted);
+                return;
+            }
+
+            if (request.Name is not null && jobService.Rename(jobId, request.Name) is null)
+            {
+                context.Response.StatusCode = StatusCodes.Status404NotFound;
+                return;
+            }
+
+            if (request.Enabled is not null && jobService.SetEnabled(jobId, request.Enabled.Value) is null)
+            {
+                context.Response.StatusCode = StatusCodes.Status404NotFound;
+                return;
+            }
+
+            var updated = jobService.Find(jobId);
+            if (updated is null)
+            {
+                context.Response.StatusCode = StatusCodes.Status404NotFound;
+                return;
+            }
+
+            await context.Response.WriteAsJsonAsync(DashboardJobDto.FromJob(updated, await jobTaskService.ReadTasksAsync(updated)), WebServiceJsonOptions.SerializerOptions, context.RequestAborted);
+        });
+
         var cancel = endpoints.MapPost("/api/dashboard/tasks/{jobTaskId:guid}/cancel", async context =>
         {
             var jobTaskService = context.RequestServices.GetRequiredService<IJobTaskService>();
@@ -169,7 +231,9 @@ internal static class DashboardDataEndpoints
             tasks.RequireAuthorization(authorizationPolicy);
             execute.RequireAuthorization(authorizationPolicy);
             enable.RequireAuthorization(authorizationPolicy);
+            disable.RequireAuthorization(authorizationPolicy);            enable.RequireAuthorization(authorizationPolicy);
             disable.RequireAuthorization(authorizationPolicy);
+            update.RequireAuthorization(authorizationPolicy);
             cancel.RequireAuthorization(authorizationPolicy);
             pipeline.RequireAuthorization(authorizationPolicy);
         }

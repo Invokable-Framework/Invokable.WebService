@@ -103,6 +103,9 @@ The application now serves:
 | `GET /api/jobs/{jobId}` | RestAPI | One registered job. |
 | `GET /api/jobs/{jobId}/tasks?limit=10` | RestAPI | The recorded job tasks of a job, newest first. |
 | `POST /api/jobs/{jobId}/execute` | RestAPI | Executes a job. Synchronous by default; `?wait=false` returns immediately with the job task identifier. |
+| `POST /api/jobs/{jobId}/enable` | RestAPI | Enables a job; executions are admitted again. |
+| `POST /api/jobs/{jobId}/disable` | RestAPI | Disables a job; every execution is skipped until it is enabled again. |
+| `PATCH /api/jobs/{jobId}` | RestAPI | Updates a job; the body carries `name` and/or `enabled`, `null` fields keep their current value. |
 | `GET /api/tasks/{jobTaskId}` | RestAPI | The status, result, and journal of one execution. |
 | `POST /api/tasks/{jobTaskId}/cancel` | RestAPI | Cancels a pending or running execution and waits for completion. |
 | `GET /api/tasks/{jobTaskId}/journal` | RestAPI | The journal entries of one execution. |
@@ -112,6 +115,9 @@ The application now serves:
 | `GET /app.js`, `GET /style.css` | Dashboard | The assets of the dashboard, served below the UI path. |
 | `GET /api/dashboard/jobs` | Dashboard | The jobs of the dashboard, including running and queued counts. The dashboard data endpoints always live below the fixed prefix `/api/dashboard`, independent of the UI path. |
 | `GET /api/dashboard/jobs/{jobId}/tasks?limit=10` | Dashboard | The recorded job tasks of a job, newest first. |
+| `POST /api/dashboard/jobs/{jobId}/execute` | Dashboard | Executes a job; returns immediately with the job task. |
+| `POST /api/dashboard/tasks/{jobTaskId}/cancel` | Dashboard | Cancels a pending or running execution. |
+| `POST /api/dashboard/jobs/{jobId}/update` | Dashboard | Updates a job; the body carries `name` and/or `enabled`. Used by the options dialog of the UI. |
 | `GET /api/dashboard/events` | Dashboard | Server-sent events: `job` signals for every lifecycle change and `journal` events that carry each recorded entry, so the dashboard updates live. |
 
 ### Executing a job through the REST API
